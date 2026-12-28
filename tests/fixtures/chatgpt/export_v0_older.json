@@ -1,0 +1,51 @@
+[
+  {
+    "conversation_id": "conv-cgpt-001",
+    "title": "极早期旧标题（不应覆盖新标题）",
+    "create_time": 1735689600.0,
+    "update_time": 1735689660.0,
+    "current_node": "n-a1-v2",
+    "mapping": {
+      "n-root": { "id": "n-root", "parent": null, "children": ["n-u1"], "message": null },
+      "n-u1": {
+        "id": "n-u1",
+        "parent": "n-root",
+        "children": ["n-a1-v2"],
+        "message": {
+          "id": "n-u1",
+          "author": { "role": "user" },
+          "create_time": 1735689610.0,
+          "update_time": 1735689610.0,
+          "content": {
+            "content_type": "multimodal_text",
+            "parts": [
+              "请给出用 Python openpyxl 处理 Excel 合并单元格的示例代码。",
+              { "content_type": "image_asset_pointer", "asset_pointer": "file-service://synthetic-sheet-preview" }
+            ]
+          },
+          "metadata": {
+            "attachments": [
+              { "name": "synthetic_report.xlsx", "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
+            ]
+          }
+        }
+      },
+      "n-a1-v2": {
+        "id": "n-a1-v2",
+        "parent": "n-u1",
+        "children": [],
+        "message": {
+          "id": "n-a1-v2",
+          "author": { "role": "assistant" },
+          "create_time": 1735689630.0,
+          "update_time": 1735689630.0,
+          "content": {
+            "content_type": "text",
+            "parts": ["更早的草稿版本：绝不能覆盖已归档的新版正文。"]
+          },
+          "metadata": { "model_slug": "gpt-4o" }
+        }
+      }
+    }
+  }
+]
