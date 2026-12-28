@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to ChatQuarry will be documented in this file.  
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.1.0-alpha.0] - Unreleased (Technical Preview)
+
+> **Experimental Notice:** Built-in ChatGPT, DeepSeek, and Claude archive parsers are **experimental and tested with synthetic fixtures only** (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`). Real platform export verification, signed/notarized installers, and Windows host QA are pending before general release.
+
+### Added
+- **Core Local Archive Engine (`crates/cq-core`):**
+  - Frozen SQLite Schema v1 (`migrations/0001_init.sql`) with forward-version guard, structural index verification, foreign keys, single-writer file lock (`vault.lock`), and owner-only Unix permissions.
+  - Logical account-scope isolation (`account_scopes`) with external per-vault HMAC-SHA256 identity key store (`.cq-keys/`).
+  - Canonical conversation tree preserving branches, siblings, revisions, content blocks, missing-attachment visibility, and explicit completeness / time-precision metadata.
+- **Direct Usable & Experimental Import Pipeline:**
+  - Universal **Manual Paste** archival (`fragment`, `qa`, `document`) and **TXT / Markdown** file imports without guessing roles or thread structure.
+  - Experimental streaming ZIP/JSON adapters for **ChatGPT**, **DeepSeek**, and **Claude** verified against synthetic fixtures (`tests/fixtures/`), with two-phase preview/commit SHA-256 binding, batch rollback on interruption, idempotent re-import, older-export protection, and strict resource limits.
+  - Isolated built-in three-platform synthetic demo archive (`is_demo=true`) with one-click removal.
+- **Offline Full-Text Search & Desktop UI (`apps/desktop`):**
+  - Bundled SQLite FTS5 search with CJK bigram support for Chinese two-character terms, mixed Chinese/English queries, code identifiers, exact phrases, platform/role/favorite/unknown-time filters, UTF-16 match highlighting, and bounded 1 MiB windowed message/block pagination.
+  - Tauri v2 + React 19 + TypeScript desktop UI with bilingual interface (`zh-CN` / `en`), strict WebView CSP, minimal `core:default` capability, safe Markdown rendering, and validated external URL opening.
+- **Export, Deletion & Verified Backup/Restore:**
+  - Single-conversation **Markdown** and **Obsidian Markdown** export with branch selection when active leaf is ambiguous, CommonMark container-aware remote image neutralization, raw HTML escaping, and safe atomic filename generation.
+  - Single-conversation permanent deletion with FTS5 `secure-delete=1` + `optimize` cleanup, WAL checkpoint, and opt-in re-import blocking (`deletion_markers`) for reliable native IDs.
+  - Consistent manual plaintext ZIP backup (`VACUUM INTO` snapshot + `manifest.json` + SHA-256, excluding `.cq-keys/`), two-phase restore preview with deletion-marker/scope carryover and conflict fail-closed checks, automatic pre-restore ZIP snapshot in sibling `.cq-pre-restore-backups/`, atomic swap, and phase-aware startup crash recovery.
+  - Explicit plaintext vault and backup warnings in UI and documentation.
+- **Release Readiness & CI:**
+  - Production Tauri `custom-protocol` feature embedding `apps/desktop/dist/` for offline desktop release binaries while preserving Vite HMR in dev mode.
+  - Bilingual documentation (`README.md`, `README.zh-CN.md`, `PRIVACY.md`, `SECURITY.md`, `docs/`), Apache-2.0 `LICENSE`, dual-OS GitHub Actions CI (`.github/workflows/ci.yml`), explicit public file manifest & pinned synthetic fixture ZIP hashes, and verification/hygiene/negative-gate/build/public-staging scripts (`scripts/`).
+
+### Known Limitations
+- ChatGPT, DeepSeek, and Claude official exports have **not yet been verified against real user exports**.
+- Local vault and backup files are stored in **plaintext** (no database encryption yet).
+- Unsigned source technical preview; Windows host QA, clean macOS install/WebView click QA, and real Obsidian client testing have not yet been executed.
+- Browser extension, directory watching, local Agent logs, CLI/MCP, multi-vault, and sync are deferred to subsequent releases.
+- Known issue: searching a code-identifier segment alone (e.g. `search_archive`) returns no hits; search the full identifier (e.g. `cq_core::search_archive`). / 已知问题：单独搜索代码标识符子段（如 `search_archive`）无命中，请搜索完整标识符（如 `cq_core::search_archive`）。
+- Known issue: deletion markers for demo-archive conversations are cleared together with the demo archive, so a deleted demo conversation can reappear after clearing and reloading the demo. Personal-scope re-import blocking is unaffected. / 已知问题：演示档案会话的删除标记会随清除演示一并失效，清除并重载演示后已删演示会话可能复活；个人空间防重导不受影响。
