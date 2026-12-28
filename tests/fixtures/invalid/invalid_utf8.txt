@@ -1,0 +1,2 @@
+synthetic invalid utf8 header
+ÿş€broken bytes
