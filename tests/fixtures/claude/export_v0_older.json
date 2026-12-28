@@ -1,0 +1,30 @@
+[
+  {
+    "uuid": "conv-claude-001",
+    "name": "极早期 Claude 标题（不应覆盖）",
+    "created_at": "2026-02-01T10:00:00Z",
+    "updated_at": "2026-02-01T10:01:30Z",
+    "current_leaf_message_uuid": "cl-a1-v2",
+    "chat_messages": [
+      {
+        "uuid": "cl-u1",
+        "parent_message_uuid": null,
+        "index": 0,
+        "sender": "human",
+        "created_at": "2026-02-01T10:00:05Z",
+        "updated_at": "2026-02-01T10:00:05Z",
+        "content": [{ "type": "text", "text": "请检查这份 Tauri 2 CSP 配置是否满足零默认外发。" }]
+      },
+      {
+        "uuid": "cl-a1-v2",
+        "parent_message_uuid": "cl-u1",
+        "index": 2,
+        "sender": "assistant",
+        "model": "claude-sonnet",
+        "created_at": "2026-02-01T10:01:20Z",
+        "updated_at": "2026-02-01T10:01:20Z",
+        "content": [{ "type": "text", "text": "旧版草稿：绝不能回退新版 CSP 建议。" }]
+      }
+    ]
+  }
+]
