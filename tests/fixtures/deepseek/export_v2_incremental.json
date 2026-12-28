@@ -1,0 +1,150 @@
+[
+  {
+    "id": "conv-ds-001",
+    "title": "DeepSeek R1 论文算法推导（增量更新）",
+    "inserted_at": "2026-01-10T08:00:00Z",
+    "updated_at": "2026-01-10T10:00:00Z",
+    "current_node": "ds-a3",
+    "mapping": {
+      "ds-root": { "id": "ds-root", "parent": null, "children": ["ds-u1"], "message": null },
+      "ds-u1": {
+        "id": "ds-u1",
+        "parent": "ds-root",
+        "children": ["ds-a1-v1", "ds-a1-v2"],
+        "message": {
+          "id": "ds-u1",
+          "inserted_at": "2026-01-10T08:00:10Z",
+          "updated_at": "2026-01-10T08:00:10Z",
+          "fragments": [{ "type": "REQUEST", "content": "推导 BM25 相关性打分公式并给出 Rust 实现思路。" }],
+          "files": [{ "file_name": "synthetic_ir_notes.pdf", "mime_type": "application/pdf" }]
+        }
+      },
+      "ds-a1-v1": {
+        "id": "ds-a1-v1",
+        "parent": "ds-u1",
+        "children": [],
+        "message": {
+          "id": "ds-a1-v1",
+          "model": "deepseek-reasoner",
+          "inserted_at": "2026-01-10T08:00:30Z",
+          "updated_at": "2026-01-10T08:00:30Z",
+          "fragments": [
+            { "type": "THINK", "content": "先回忆 IDF 与 TF 饱和参数 k1 和 b 的标准定义。" },
+            { "type": "RESPONSE", "content": "初版回复：BM25 通过 k1 控制词频饱和，b 控制文档长度归一化。" }
+          ]
+        }
+      },
+      "ds-a1-v2": {
+        "id": "ds-a1-v2",
+        "parent": "ds-u1",
+        "children": ["ds-u2"],
+        "message": {
+          "id": "ds-a1-v2",
+          "model": "deepseek-reasoner",
+          "inserted_at": "2026-01-10T08:01:00Z",
+          "updated_at": "2026-01-10T09:50:00Z",
+          "fragments": [
+            { "type": "THINK", "content": "补充 Rust BM25 数值稳定性修正。" },
+            { "type": "RESPONSE", "content": "修订版回复：加入 IDF 平滑项 ln((N - n + 0.5) / (n + 0.5) + 1)。" }
+          ]
+        }
+      },
+      "ds-u2": {
+        "id": "ds-u2",
+        "parent": "ds-a1-v2",
+        "children": ["ds-u3"],
+        "message": {
+          "id": "ds-u2",
+          "inserted_at": "2026-01-10T08:02:00Z",
+          "updated_at": "2026-01-10T08:02:00Z",
+          "fragments": [{ "type": "REQUEST", "content": "继续" }]
+        }
+      },
+      "ds-u3": {
+        "id": "ds-u3",
+        "parent": "ds-u2",
+        "children": ["ds-a3"],
+        "message": {
+          "id": "ds-u3",
+          "inserted_at": "2026-01-10T08:03:00Z",
+          "updated_at": "2026-01-10T08:03:00Z",
+          "fragments": [{ "type": "REQUEST", "content": "继续" }]
+        }
+      },
+      "ds-a3": {
+        "id": "ds-a3",
+        "parent": "ds-u3",
+        "children": [],
+        "message": {
+          "id": "ds-a3",
+          "model": "deepseek-reasoner",
+          "inserted_at": "2026-01-10T09:55:00Z",
+          "updated_at": "2026-01-10T09:55:00Z",
+          "fragments": [{ "type": "RESPONSE", "content": "增量新回复：给出 Rust 单元测试样例。" }]
+        }
+      }
+    }
+  },
+  {
+    "id": "conv-ds-002",
+    "title": "Rust 事务并发讨论（同时间戳内容冲突）",
+    "inserted_at": "2026-01-10T09:00:00Z",
+    "updated_at": "2026-01-10T09:05:00Z",
+    "current_node": "ds2-a1",
+    "mapping": {
+      "ds2-u1": {
+        "id": "ds2-u1",
+        "parent": null,
+        "children": ["ds2-a1"],
+        "message": {
+          "id": "ds2-u1",
+          "inserted_at": "2026-01-10T09:00:10Z",
+          "updated_at": "2026-01-10T09:00:10Z",
+          "fragments": [{ "type": "REQUEST", "content": "SQLite WAL 为什么仍建议单写者？" }]
+        }
+      },
+      "ds2-a1": {
+        "id": "ds2-a1",
+        "parent": "ds2-u1",
+        "children": [],
+        "message": {
+          "id": "ds2-a1",
+          "model": "deepseek-chat",
+          "inserted_at": "2026-01-10T09:00:30Z",
+          "updated_at": "2026-01-10T09:00:30Z",
+          "fragments": [{ "type": "RESPONSE", "content": "同时间戳不同正文：应作为 conflict 版本保留，不静默覆盖。" }]
+        }
+      }
+    }
+  },
+  {
+    "id": "conv-ds-003",
+    "title": "DeepSeek 新增会话（合成样本）",
+    "inserted_at": "2026-01-10T11:00:00Z",
+    "updated_at": "2026-01-10T11:02:00Z",
+    "current_node": "ds3-a1",
+    "mapping": {
+      "ds3-u1": {
+        "id": "ds3-u1",
+        "parent": null,
+        "children": ["ds3-a1"],
+        "message": {
+          "id": "ds3-u1",
+          "inserted_at": "2026-01-10T11:00:00Z",
+          "fragments": [{ "type": "REQUEST", "content": "如何安全脱敏应用日志？" }]
+        }
+      },
+      "ds3-a1": {
+        "id": "ds3-a1",
+        "parent": "ds3-u1",
+        "children": [],
+        "message": {
+          "id": "ds3-a1",
+          "model": "deepseek-chat",
+          "inserted_at": "2026-01-10T11:01:00Z",
+          "fragments": [{ "type": "RESPONSE", "content": "采用严格字段白名单，仅记录错误码、耗时与匿名任务 ID。" }]
+        }
+      }
+    }
+  }
+]
