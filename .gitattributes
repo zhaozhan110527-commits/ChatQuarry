@@ -1,2 +1,8 @@
 # Ensure migration SQL checksums stay identical across macOS, Linux, and Windows checkouts.
 migrations/*.sql text eol=lf
+*.html linguist-vendored
+*.css linguist-vendored
+
+
+
+
