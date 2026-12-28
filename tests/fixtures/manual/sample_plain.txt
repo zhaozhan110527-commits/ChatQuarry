@@ -1,0 +1,3 @@
+﻿普通纯文本记录（含 UTF-8 BOM）
+包含中英文混合内容：SQLite WAL + 本地档案检索。
+系统应按原始文档保留，角色为 unknown，完整性为 unknown。
