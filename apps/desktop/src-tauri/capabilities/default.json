@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal least-privilege capability for ChatQuarry main window. Frontend cannot access filesystem, shell, SQLite, or remote URLs directly.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}
