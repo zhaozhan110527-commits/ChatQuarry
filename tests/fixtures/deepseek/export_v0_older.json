@@ -1,0 +1,35 @@
+[
+  {
+    "id": "conv-ds-001",
+    "title": "DeepSeek 极旧标题（不应回退）",
+    "inserted_at": "2026-01-10T08:00:00Z",
+    "updated_at": "2026-01-10T08:00:50Z",
+    "current_node": "ds-a1-v2",
+    "mapping": {
+      "ds-root": { "id": "ds-root", "parent": null, "children": ["ds-u1"], "message": null },
+      "ds-u1": {
+        "id": "ds-u1",
+        "parent": "ds-root",
+        "children": ["ds-a1-v2"],
+        "message": {
+          "id": "ds-u1",
+          "inserted_at": "2026-01-10T08:00:10Z",
+          "updated_at": "2026-01-10T08:00:10Z",
+          "fragments": [{ "type": "REQUEST", "content": "推导 BM25 相关性打分公式并给出 Rust 实现思路。" }]
+        }
+      },
+      "ds-a1-v2": {
+        "id": "ds-a1-v2",
+        "parent": "ds-u1",
+        "children": [],
+        "message": {
+          "id": "ds-a1-v2",
+          "model": "deepseek-reasoner",
+          "inserted_at": "2026-01-10T08:00:40Z",
+          "updated_at": "2026-01-10T08:00:40Z",
+          "fragments": [{ "type": "RESPONSE", "content": "旧草稿版本：绝不能覆盖新版 BM25 回复。" }]
+        }
+      }
+    }
+  }
+]
