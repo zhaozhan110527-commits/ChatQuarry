@@ -1,0 +1,194 @@
+[
+  {
+    "conversation_id": "conv-cgpt-001",
+    "title": "Python 处理 Excel 合并单元格（修订标题）",
+    "create_time": 1735689600.0,
+    "update_time": 1735700000.0,
+    "current_node": "n-a3",
+    "mapping": {
+      "n-root": {
+        "id": "n-root",
+        "parent": null,
+        "children": ["n-u1"],
+        "message": null
+      },
+      "n-u1": {
+        "id": "n-u1",
+        "parent": "n-root",
+        "children": ["n-a1-v1", "n-a1-v2"],
+        "message": {
+          "id": "n-u1",
+          "author": { "role": "user" },
+          "create_time": 1735689610.0,
+          "update_time": 1735689610.0,
+          "status": "finished_successfully",
+          "content": {
+            "content_type": "multimodal_text",
+            "parts": [
+              "请给出用 Python openpyxl 处理 Excel 合并单元格的示例代码。",
+              {
+                "content_type": "image_asset_pointer",
+                "asset_pointer": "file-service://synthetic-sheet-preview"
+              }
+            ]
+          },
+          "metadata": {
+            "attachments": [
+              { "name": "synthetic_report.xlsx", "mime_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
+            ]
+          }
+        }
+      },
+      "n-a1-v1": {
+        "id": "n-a1-v1",
+        "parent": "n-u1",
+        "children": [],
+        "message": {
+          "id": "n-a1-v1",
+          "author": { "role": "assistant" },
+          "create_time": 1735689620.0,
+          "update_time": 1735689620.0,
+          "status": "finished_successfully",
+          "content": {
+            "content_type": "text",
+            "parts": ["初版回答：可直接遍历 ws.merged_cells.ranges。"]
+          },
+          "metadata": { "model_slug": "gpt-4o" }
+        }
+      },
+      "n-a1-v2": {
+        "id": "n-a1-v2",
+        "parent": "n-u1",
+        "children": ["n-u2"],
+        "message": {
+          "id": "n-a1-v2",
+          "author": { "role": "assistant" },
+          "create_time": 1735689650.0,
+          "update_time": 1735699500.0,
+          "status": "finished_successfully",
+          "content": {
+            "content_type": "text",
+            "parts": ["更新后修订版本：补充 unmerge_cells 与批量写入保护。"]
+          },
+          "metadata": { "model_slug": "gpt-4o" }
+        }
+      },
+      "n-u2": {
+        "id": "n-u2",
+        "parent": "n-a1-v2",
+        "children": ["n-u3"],
+        "message": {
+          "id": "n-u2",
+          "author": { "role": "user" },
+          "create_time": 1735689700.0,
+          "update_time": 1735689700.0,
+          "status": "finished_successfully",
+          "content": { "content_type": "text", "parts": ["继续"] },
+          "metadata": {}
+        }
+      },
+      "n-u3": {
+        "id": "n-u3",
+        "parent": "n-u2",
+        "children": ["n-a3"],
+        "message": {
+          "id": "n-u3",
+          "author": { "role": "user" },
+          "create_time": 1735689760.0,
+          "update_time": 1735689760.0,
+          "status": "finished_successfully",
+          "content": { "content_type": "text", "parts": ["继续"] },
+          "metadata": {}
+        }
+      },
+      "n-a3": {
+        "id": "n-a3",
+        "parent": "n-u3",
+        "children": [],
+        "message": {
+          "id": "n-a3",
+          "author": { "role": "assistant" },
+          "create_time": 1735699900.0,
+          "update_time": 1735699900.0,
+          "status": "finished_successfully",
+          "content": {
+            "content_type": "text",
+            "parts": ["增量追加回答：记得最后调用 wb.save('output.xlsx')。"]
+          },
+          "metadata": { "model_slug": "gpt-4o" }
+        }
+      }
+    }
+  },
+  {
+    "conversation_id": "conv-cgpt-002",
+    "title": "SQLite FTS5 中文检索方案（合成样本）",
+    "create_time": 1735691000.0,
+    "update_time": 1735691100.0,
+    "current_node": "n2-a1",
+    "mapping": {
+      "n2-root": { "id": "n2-root", "parent": null, "children": ["n2-u1"], "message": null },
+      "n2-u1": {
+        "id": "n2-u1",
+        "parent": "n2-root",
+        "children": ["n2-a1"],
+        "message": {
+          "id": "n2-u1",
+          "author": { "role": "user" },
+          "create_time": 1735691010.0,
+          "update_time": 1735691010.0,
+          "content": { "content_type": "text", "parts": ["SQLite FTS5 如何兼顾中文两字词召回与原文高亮？"] },
+          "metadata": {}
+        }
+      },
+      "n2-a1": {
+        "id": "n2-a1",
+        "parent": "n2-u1",
+        "children": [],
+        "message": {
+          "id": "n2-a1",
+          "author": { "role": "assistant" },
+          "create_time": 1735691050.0,
+          "update_time": 1735691050.0,
+          "content": { "content_type": "text", "parts": ["建议使用 contentless FTS5 存储双字词流，并在应用层基于原文计算高亮偏移。"] },
+          "metadata": { "model_slug": "gpt-4o-mini" }
+        }
+      }
+    }
+  },
+  {
+    "conversation_id": "conv-cgpt-003",
+    "title": "新增增量会话（合成样本）",
+    "create_time": 1735701000.0,
+    "update_time": 1735701100.0,
+    "current_node": "n3-a1",
+    "mapping": {
+      "n3-u1": {
+        "id": "n3-u1",
+        "parent": null,
+        "children": ["n3-a1"],
+        "message": {
+          "id": "n3-u1",
+          "author": { "role": "user" },
+          "create_time": 1735701010.0,
+          "update_time": 1735701010.0,
+          "content": { "content_type": "text", "parts": ["什么是开题报告？"] },
+          "metadata": {}
+        }
+      },
+      "n3-a1": {
+        "id": "n3-a1",
+        "parent": "n3-u1",
+        "children": [],
+        "message": {
+          "id": "n3-a1",
+          "author": { "role": "assistant" },
+          "create_time": 1735701050.0,
+          "update_time": 1735701050.0,
+          "content": { "content_type": "text", "parts": ["开题报告是学位论文研究启动前的选题与方法论证文档。"] },
+          "metadata": { "model_slug": "gpt-4o" }
+        }
+      }
+    }
+  }
+]
