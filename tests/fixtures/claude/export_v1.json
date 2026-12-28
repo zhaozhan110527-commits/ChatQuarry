@@ -1,0 +1,101 @@
+[
+  {
+    "uuid": "conv-claude-001",
+    "name": "Tauri 安全架构评审（合成样本）",
+    "created_at": "2026-02-01T10:00:00Z",
+    "updated_at": "2026-02-01T10:20:00Z",
+    "project_uuid": "proj-sec-001",
+    "current_leaf_message_uuid": "cl-u3",
+    "chat_messages": [
+      {
+        "uuid": "cl-u1",
+        "parent_message_uuid": null,
+        "index": 0,
+        "sender": "human",
+        "created_at": "2026-02-01T10:00:05Z",
+        "updated_at": "2026-02-01T10:00:05Z",
+        "content": [
+          { "type": "text", "text": "请检查这份 Tauri 2 CSP 配置是否满足零默认外发。" }
+        ],
+        "attachments": [
+          { "file_name": "synthetic_csp_draft.json", "file_type": "application/json", "extracted_content": "{\"csp\":\"default-src 'none'\"}" }
+        ],
+        "files": [
+          { "file_name": "architecture_diagram.png" }
+        ]
+      },
+      {
+        "uuid": "cl-a1-v1",
+        "parent_message_uuid": "cl-u1",
+        "index": 1,
+        "sender": "assistant",
+        "model": "claude-sonnet",
+        "created_at": "2026-02-01T10:01:00Z",
+        "updated_at": "2026-02-01T10:01:00Z",
+        "content": [
+          { "type": "text", "text": "初版建议：设置 connect-src 'none'。" }
+        ]
+      },
+      {
+        "uuid": "cl-a1-v2",
+        "parent_message_uuid": "cl-u1",
+        "index": 2,
+        "sender": "assistant",
+        "model": "claude-sonnet",
+        "created_at": "2026-02-01T10:02:00Z",
+        "updated_at": "2026-02-01T10:02:00Z",
+        "content": [
+          { "type": "thinking", "thinking": "Tauri 2 IPC 需要放行 ipc: 与 http://ipc.localhost。" },
+          { "type": "text", "text": "重生成修正：connect-src 需仅放行 ipc: http://ipc.localhost，同时禁止外链图片。" },
+          {
+            "type": "artifact",
+            "identifier": "csp-snippet",
+            "title": "Tauri CSP 片段",
+            "language": "json",
+            "mime_type": "application/json",
+            "content": "{\"csp\": \"default-src 'none'; connect-src ipc: http://ipc.localhost\"}"
+          }
+        ]
+      },
+      {
+        "uuid": "cl-u2",
+        "parent_message_uuid": "cl-a1-v2",
+        "index": 3,
+        "sender": "human",
+        "created_at": "2026-02-01T10:03:00Z",
+        "updated_at": "2026-02-01T10:03:00Z",
+        "content": [{ "type": "text", "text": "继续" }]
+      },
+      {
+        "uuid": "cl-u3",
+        "parent_message_uuid": "cl-u2",
+        "index": 4,
+        "sender": "human",
+        "created_at": "2026-02-01T10:04:00Z",
+        "updated_at": "2026-02-01T10:04:00Z",
+        "content": [{ "type": "text", "text": "继续" }]
+      }
+    ]
+  },
+  {
+    "uuid": "conv-claude-002",
+    "name": "局部时间窗线性导出（合成样本）",
+    "created_at": "2026-02-02T12:00:00Z",
+    "updated_at": "2026-02-02T12:05:00Z",
+    "is_partial": true,
+    "chat_messages": [
+      {
+        "uuid": "cl2-u1",
+        "sender": "human",
+        "created_at": "2026-02-02T12:00:10Z",
+        "text": "什么是开放归档格式 CQAF？"
+      },
+      {
+        "uuid": "cl2-a1",
+        "sender": "assistant",
+        "created_at": "2026-02-02T12:00:30Z",
+        "text": "CQAF 是基于普通 JSON 的可退出归档交换结构。"
+      }
+    ]
+  }
+]
