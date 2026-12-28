@@ -1,0 +1,13 @@
+{
+  "name": "chatquarry-workspace",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev:desktop": "pnpm --filter @chatquarry/desktop dev",
+    "build:desktop": "pnpm --filter @chatquarry/desktop build",
+    "typecheck": "pnpm --filter @chatquarry/desktop typecheck",
+    "check:rust": "cargo check --workspace",
+    "test:rust": "cargo test --workspace"
+  }
+}
