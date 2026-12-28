@@ -1,0 +1,53 @@
+# Build artifacts & dependencies
+/target/
+**/target/
+node_modules/
+**/node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/gen/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Local vaults, databases, logs, secrets & user archives (NEVER commit)
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+vault.lock
+*.log
+*.key
+*.pem
+*.p12
+*.pfx
+.env
+.env.*
+
+# Release packages, staging outputs & temporary archives
+*.dmg
+*.msi
+*.exe
+*.AppImage
+*.deb
+*.rpm
+*.zip
+!tests/fixtures/chatgpt/export_sharded.zip
+!tests/fixtures/claude/export_v1.zip
+!tests/fixtures/deepseek/export_v1.zip
+dist-release/
+SHA256SUMS.txt
+
+# Internal planning, audit, relay & batch-patch materials (excluded from public commits)
+AUDIT_*.md
+BATCH_*.patch
+BATCH_*.md
+CONFIRM_V01.md
+FRAMEWORK_*.md
+RELAY_NOTE.md
