@@ -17,6 +17,7 @@ use std::io::Read;
 use std::path::Path;
 
 use chrono::Utc;
+use cq_protocol::WebCaptureReport;
 use rusqlite::{params, OptionalExtension, Transaction, TransactionBehavior};
 use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
@@ -30,7 +31,7 @@ use crate::backup::{
 };
 use crate::domain::{
     Completeness, CoreError, FileImportOptions, IdentityQuality, ImportPreview, ImportReport,
-    ImportRunStatus, ManualPasteRequest, TimePrecision,
+    ImportRunStatus, IngestLimits, ManualPasteRequest, TimePrecision,
 };
 use crate::search;
 use crate::storage::{ct_eq, hmac_sha256, Vault};
@@ -269,6 +270,7 @@ struct BatchCounters {
     inserted_conversations: usize,
     updated_conversations: usize,
     skipped_conversations: usize,
+    blocked_by_deletion_marker: usize,
     inserted_messages: usize,
     updated_messages: usize,
     conflict_revisions: usize,
@@ -1838,6 +1840,245 @@ impl Vault {
         }
     }
 
+    /// Atomically ingests a single `chatquarry-web-capture-v1` browser extension payload
+    /// inside ONE SQLite immediate transaction (convenience wrapper with no outer transport event_id).
+    pub fn ingest_web_capture(
+        &mut self,
+        raw_json: &[u8],
+        scope_id: &str,
+        limits: &IngestLimits,
+    ) -> Result<WebCaptureReport, CoreError> {
+        self.ingest_web_capture_with_expected_event_id(raw_json, scope_id, None, limits)
+    }
+
+    /// Atomically ingests a single `chatquarry-web-capture-v1` browser extension payload
+    /// inside ONE SQLite immediate transaction:
+    /// - When `expected_outer_event_id` is supplied (chunked IPC), strictly binds the outer
+    ///   transport event_id to the inner canonical payload event_id (EXT-B07).
+    /// - Enforces strict payload validation, scope/platform ownership, demo-scope isolation,
+    ///   and keyed deletion-marker protection decoupled from client diagnostics (EXT-B04).
+    /// - Enforces transactional `event_id` idempotency preserving original outcome semantics
+    ///   (blocked events replay as `blocked_by_deletion_marker`; deleted-since-commit replays
+    ///   as `duplicate_event_deleted`, EXT-B05).
+    pub fn ingest_web_capture_with_expected_event_id(
+        &mut self,
+        raw_json: &[u8],
+        scope_id: &str,
+        expected_outer_event_id: Option<&str>,
+        limits: &IngestLimits,
+    ) -> Result<WebCaptureReport, CoreError> {
+        let payload_sha256 = Sha256::digest(raw_json).to_vec();
+        let parsed = adapters::web_capture::parse_web_capture_bytes(raw_json, limits, false)?;
+
+        // EXT-B07: Bind outer transport event_id strictly to canonical inner payload event_id.
+        if let Some(outer_raw) = expected_outer_event_id {
+            let outer_uuid =
+                Uuid::parse_str(outer_raw.trim()).map_err(|_| CoreError::EventIdMismatch)?;
+            if outer_uuid.to_string() != parsed.event_id {
+                return Err(CoreError::EventIdMismatch);
+            }
+        }
+
+        let scope = load_scope(self.conn(), scope_id)?;
+        let _tag_action = check_scope_compatibility(self, &scope, &parsed.header, false, false)?;
+        let deletion_guard = self.load_active_deletion_guard(&scope.id)?;
+        let order = validate_and_sort_incoming_messages(&parsed.conversation)?;
+
+        let event_key = parsed.event_id.as_bytes();
+        let now = now_utc_ms();
+
+        let tx = self
+            .conn_mut()
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| CoreError::from_sqlite(&e, "begin_web_capture_tx"))?;
+
+        // 1. Transactional event-level idempotency check (FRAMEWORK_V2 §7, EXT-B05).
+        let existing_event: Option<(String, Option<Vec<u8>>)> = tx
+            .query_row(
+                "SELECT id, file_tag
+                 FROM import_runs
+                 WHERE scope = ?1
+                   AND source_kind = ?2
+                   AND options_tag = ?3
+                   AND status = 'committed'
+                 LIMIT 1",
+                params![&scope.id, &parsed.header.source_kind, event_key],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| CoreError::from_sqlite(&e, "lookup_web_capture_event_id"))?;
+
+        if let Some((prev_run_id, prev_sha)) = existing_event {
+            let matches = prev_sha
+                .as_deref()
+                .is_some_and(|s| ct_eq(s, &payload_sha256));
+            if !matches {
+                return Err(CoreError::EventPayloadMismatch);
+            }
+
+            // Replay exact original business outcome recorded in `import_items` (EXT-B05).
+            let prev_action: Option<String> = tx
+                .query_row(
+                    "SELECT action FROM import_items WHERE run = ?1 ORDER BY ordinal ASC LIMIT 1",
+                    params![&prev_run_id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| CoreError::from_sqlite(&e, "lookup_dup_event_action"))?;
+
+            let visible_msgs = parsed
+                .conversation
+                .messages
+                .iter()
+                .filter(|m| !m.structural)
+                .count();
+
+            if prev_action.as_deref() == Some("blocked_by_deletion_marker") {
+                let mut warnings = parsed.header.warnings;
+                push_warning(&mut warnings, "skipped_deleted_conversation");
+                return Ok(WebCaptureReport {
+                    status: "blocked_by_deletion_marker".to_string(),
+                    event_id: parsed.event_id,
+                    platform: parsed.header.platform,
+                    scope_id: scope.id,
+                    conv_id: None,
+                    inserted_conversations: 0,
+                    updated_conversations: 0,
+                    skipped_conversations: 1,
+                    inserted_messages: 0,
+                    updated_messages: 0,
+                    skipped_messages: visible_msgs,
+                    conflict_revisions: 0,
+                    warning_codes: warnings,
+                });
+            }
+
+            let existing_conv_id: Option<String> = match parsed.conversation.native_id.as_deref() {
+                Some(nid) => tx
+                    .query_row(
+                        "SELECT id FROM conversations WHERE scope = ?1 AND native_id = ?2",
+                        params![&scope.id, nid],
+                        |row| row.get(0),
+                    )
+                    .optional()
+                    .map_err(|e| CoreError::from_sqlite(&e, "lookup_dup_event_conv"))?,
+                None => None,
+            };
+
+            let mut warnings = parsed.header.warnings;
+            let replay_status = if existing_conv_id.is_some() {
+                "duplicate_event".to_string()
+            } else {
+                push_warning(&mut warnings, "previously_saved_conversation_now_deleted");
+                "duplicate_event_deleted".to_string()
+            };
+
+            return Ok(WebCaptureReport {
+                status: replay_status,
+                event_id: parsed.event_id,
+                platform: parsed.header.platform,
+                scope_id: scope.id,
+                conv_id: existing_conv_id,
+                inserted_conversations: 0,
+                updated_conversations: 0,
+                skipped_conversations: 1,
+                inserted_messages: 0,
+                updated_messages: 0,
+                skipped_messages: visible_msgs,
+                conflict_revisions: 0,
+                warning_codes: warnings,
+            });
+        }
+
+        // 2. Create import_runs row, execute canonical ingest_single_conversation, and commit atomically.
+        let run_id = Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO import_runs(
+                id, scope, source_kind, adapter_version, file_tag, options_tag,
+                status, checkpoint, started_at, completed_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'running', 0, ?7, NULL)",
+            params![
+                &run_id,
+                &scope.id,
+                &parsed.header.source_kind,
+                &parsed.header.adapter_version,
+                &payload_sha256,
+                event_key,
+                now
+            ],
+        )
+        .map_err(|e| CoreError::from_sqlite(&e, "insert_web_capture_run"))?;
+
+        let mut item_ordinal: i64 = 0;
+        let mut counters = BatchCounters::default();
+        let mut warning_codes = parsed.header.warnings.clone();
+
+        ingest_single_conversation(
+            &tx,
+            &run_id,
+            &scope.id,
+            &parsed.header.platform,
+            &parsed.header.source_kind,
+            Some(&payload_sha256),
+            deletion_guard.as_ref(),
+            0,
+            &parsed.conversation,
+            &order,
+            &mut item_ordinal,
+            &mut counters,
+            &mut warning_codes,
+        )?;
+
+        tx.execute(
+            "UPDATE import_runs
+             SET status = 'committed', checkpoint = 1, completed_at = ?1
+             WHERE id = ?2",
+            params![now_utc_ms(), &run_id],
+        )
+        .map_err(|e| CoreError::from_sqlite(&e, "commit_web_capture_run"))?;
+
+        // EXT-B04: Derive deletion-blocked outcome strictly from internal DB counter,
+        // NEVER from client-extensible warning strings!
+        let blocked = counters.blocked_by_deletion_marker > 0;
+
+        let conv_id: Option<String> = if blocked {
+            None
+        } else if let Some(nid) = parsed.conversation.native_id.as_deref() {
+            tx.query_row(
+                "SELECT id FROM conversations WHERE scope = ?1 AND native_id = ?2",
+                params![&scope.id, nid],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| CoreError::from_sqlite(&e, "resolve_web_capture_conv_id"))?
+        } else {
+            None
+        };
+
+        tx.commit()
+            .map_err(|e| CoreError::from_sqlite(&e, "commit_web_capture_tx"))?;
+
+        Ok(WebCaptureReport {
+            status: if blocked {
+                "blocked_by_deletion_marker".to_string()
+            } else {
+                "committed".to_string()
+            },
+            event_id: parsed.event_id,
+            platform: parsed.header.platform,
+            scope_id: scope.id,
+            conv_id,
+            inserted_conversations: counters.inserted_conversations,
+            updated_conversations: counters.updated_conversations,
+            skipped_conversations: counters.skipped_conversations,
+            inserted_messages: counters.inserted_messages,
+            updated_messages: counters.updated_messages,
+            skipped_messages: counters.skipped_messages,
+            conflict_revisions: counters.conflict_revisions,
+            warning_codes,
+        })
+    }
+
     fn finalize_run(
         &mut self,
         run_id: &str,
@@ -1896,6 +2137,7 @@ fn ingest_single_conversation(
     if let Some(guard) = deletion_guard {
         if guard.blocks_conversation(scope_id, platform, conv) {
             counters.skipped_conversations += 1;
+            counters.blocked_by_deletion_marker += 1;
             counters.skipped_messages += conv.messages.iter().filter(|m| !m.structural).count();
             push_warning(warnings, "skipped_deleted_conversation");
             let ord = *item_ordinal;
