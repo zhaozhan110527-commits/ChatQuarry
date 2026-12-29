@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatQuarry Local Saver</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <h1>ChatQuarry</h1>
+        <span class="badge">v0.1 · MVP</span>
+      </header>
+
+      <section class="notice" id="exp-notice"></section>
+
+      <section class="card">
+        <div class="row">
+          <strong>本机桌面通道状态</strong>
+          <button id="refresh-btn" type="button" class="btn-secondary">刷新</button>
+        </div>
+        <p id="conn-status" class="muted">正在检测本机 ChatQuarry 桌面端…</p>
+      </section>
+
+      <section class="card" id="scope-section">
+        <strong>ChatGPT 目标账号空间</strong>
+        <p class="muted">扩展绝不读取网页 Cookie 或登录账号；此处为本地归档目标空间，请核对与当前网页账号一致。</p>
+
+        <div id="no-scope-box" hidden>
+          <p class="warn">当前档案库尚无 ChatGPT 账号空间。</p>
+          <button id="create-default-btn" type="button" class="btn-primary">
+            确认创建默认空间：ChatGPT（浏览器保存）
+          </button>
+        </div>
+
+        <div id="scope-list-box" hidden>
+          <label for="scope-select" class="label">选择保存目标空间：</label>
+          <select id="scope-select" class="select"></select>
+        </div>
+      </section>
+
+      <p id="feedback" class="feedback" hidden></p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
