@@ -185,11 +185,12 @@ if os.path.lexists(resolved):
         )
         sys.exit(1)
 
-VAULT_MARKERS = {"archive.sqlite3", "archive.sqlite3-wal", "archive.sqlite3-shm", "vault.lock"}
-FORBIDDEN_DIR_NAMES = {".cq-keys", ".cq-pre-restore-backups"}
+VAULT_MARKERS = {"archive.sqlite3", "archive.sqlite3-wal", "archive.sqlite3-shm", "vault.lock", "ipc.token", "ipc.sock", "ipc.lock"}
+FORBIDDEN_DIR_NAMES = {".cq-keys", ".cq-pre-restore-backups", ".cq-runtime"}
 
 for anc in [resolved, *resolved.parents]:
-    if anc.name.casefold() in FORBIDDEN_DIR_NAMES:
+    anc_low = anc.name.casefold()
+    if anc_low in FORBIDDEN_DIR_NAMES or anc_low.startswith(".cq-runtime-"):
         print(f"Refusing output directory inside protected ChatQuarry directory: {anc}", file=sys.stderr)
         sys.exit(1)
     if anc.exists() and anc.is_dir():
