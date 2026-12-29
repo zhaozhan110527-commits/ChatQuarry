@@ -7,6 +7,7 @@ rust-version.workspace = true
 
 [dependencies]
 chrono.workspace = true
+cq-protocol = { path = "../cq-protocol" }
 directories.workspace = true
 fs2.workspace = true
 rusqlite.workspace = true
