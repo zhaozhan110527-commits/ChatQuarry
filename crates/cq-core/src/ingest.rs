@@ -177,6 +177,9 @@ enum AccountTagAction {
 
 struct ActiveDeletionGuard {
     vault_id: String,
+    /// Retired demo markers: (original demo scope id, tags). Only populated
+    /// when importing into a demo scope, so personal scopes stay isolated.
+    retired_demo: search::RetiredDemoMarkers,
     secret: [u8; 32],
     tags: HashSet<Vec<u8>>,
 }
@@ -196,37 +199,48 @@ impl ActiveDeletionGuard {
         platform: &str,
         conv: &CanonicalConversation,
     ) -> bool {
-        if let Some(nid) = conv
-            .native_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            let primary_ns = primary_conv_marker_namespace(platform);
-            let tag = compute_deletion_marker_tag(
-                &self.secret,
-                &self.vault_id,
-                scope_id,
-                &primary_ns,
-                nid,
-            );
-            if self.tags.contains(&tag) {
-                return true;
+        // Current scope markers plus retired demo markers (keyed by their
+        // original scope id, which is part of the HMAC).
+        let variants = std::iter::once((scope_id, &self.tags))
+            .chain(self.retired_demo.iter().map(|(s, _, t)| (s.as_str(), t)));
+        for (variant_scope, tags) in variants {
+            if let Some(nid) = conv
+                .native_id
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                let primary_ns = primary_conv_marker_namespace(platform);
+                let tag = compute_deletion_marker_tag(
+                    &self.secret,
+                    &self.vault_id,
+                    variant_scope,
+                    &primary_ns,
+                    nid,
+                );
+                if tags.contains(&tag) {
+                    return true;
+                }
             }
-        }
-        for (ns, sid, iq) in &conv.source_refs {
-            if *iq != IdentityQuality::Native {
-                continue;
-            }
-            let ns_t = ns.trim();
-            let sid_t = sid.trim();
-            if ns_t.is_empty() || sid_t.is_empty() {
-                continue;
-            }
-            let tag =
-                compute_deletion_marker_tag(&self.secret, &self.vault_id, scope_id, ns_t, sid_t);
-            if self.tags.contains(&tag) {
-                return true;
+            for (ns, sid, iq) in &conv.source_refs {
+                if *iq != IdentityQuality::Native {
+                    continue;
+                }
+                let ns_t = ns.trim();
+                let sid_t = sid.trim();
+                if ns_t.is_empty() || sid_t.is_empty() {
+                    continue;
+                }
+                let tag = compute_deletion_marker_tag(
+                    &self.secret,
+                    &self.vault_id,
+                    variant_scope,
+                    ns_t,
+                    sid_t,
+                );
+                if tags.contains(&tag) {
+                    return true;
+                }
             }
         }
         false
@@ -760,11 +774,17 @@ impl Vault {
         scope_id: &str,
     ) -> Result<Option<ActiveDeletionGuard>, CoreError> {
         let tags = load_scope_deletion_tags(self.conn(), scope_id)?;
-        if tags.is_empty() {
+        let retired_demo = if self.is_demo_scope(scope_id)? {
+            search::load_demo_retired_markers(self.conn())?
+        } else {
+            Vec::new()
+        };
+        if tags.is_empty() && retired_demo.iter().all(|(_, _, t)| t.is_empty()) {
             return Ok(None);
         }
         let (_key_ver, secret) = self.identity_key_secret()?;
         Ok(Some(ActiveDeletionGuard {
+            retired_demo,
             vault_id: self.vault_id().to_string(),
             secret: *secret,
             tags,
