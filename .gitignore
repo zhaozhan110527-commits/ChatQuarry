@@ -5,6 +5,7 @@ node_modules/
 **/node_modules/
 apps/desktop/dist/
 apps/desktop/src-tauri/gen/
+apps/extension/dist/
 
 # OS & editor files
 .DS_Store
@@ -22,6 +23,8 @@ Thumbs.db
 *.db-wal
 *.db-shm
 vault.lock
+.cq-runtime/
+.cq-runtime-*/
 *.log
 *.key
 *.pem
@@ -48,6 +51,7 @@ SHA256SUMS.txt
 AUDIT_*.md
 BATCH_*.patch
 BATCH_*.md
+EXT_*.patch
 CONFIRM_V01.md
 FRAMEWORK_*.md
 RELAY_NOTE.md
