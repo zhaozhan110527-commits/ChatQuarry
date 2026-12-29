@@ -60,7 +60,7 @@ impl Drop for ActiveClientGuard {
 
 pub struct LocalIpcServer {
     shutdown: Arc<AtomicBool>,
-    #[cfg_attr(not(any(test, windows)), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))]
     runtime_dir: PathBuf,
     handle: Option<JoinHandle<()>>,
 }
