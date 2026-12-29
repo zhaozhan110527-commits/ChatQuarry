@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>本地搜索架构与中文分词讨论 - ChatGPT</title>
+  </head>
+  <body>
+    <nav>
+      <a href="/c/synth-chatgpt-001" aria-current="page">本地搜索架构与中文分词讨论</a>
+    </nav>
+    <main>
+      <article data-testid="conversation-turn-1">
+        <div data-message-author-role="user" data-message-id="cg-msg-1">
+          <div class="markdown">
+            <p>如何在 Rust 中用 SQLite FTS5 支持中文双字词搜索？</p>
+            <img src="https://example.invalid/diagram.png" alt="架构草图" />
+          </div>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-2">
+        <div data-message-author-role="assistant" data-message-id="cg-msg-2" data-message-model-slug="gpt-4o">
+          <div class="markdown">
+            <p>可以在写入 <code>search_fts</code> 前对连续汉字生成重叠 bigram，并结合 <code>secure-delete</code> 清理索引。</p>
+            <pre><code class="language-rust">fn make_bigrams(text: &amp;str) -&gt; Vec&lt;String&gt; {
+    let chars: Vec&lt;char&gt; = text.chars().collect();
+    chars.windows(2).map(|w| w.iter().collect()).collect()
+}</code></pre>
+          </div>
+          <button data-testid="copy-turn-action-button">Copy</button>
+        </div>
+      </article>
+      <form>
+        <textarea id="prompt-textarea">UNSENT_DRAFT_SECRET_DO_NOT_CAPTURE</textarea>
+        <div contenteditable="true">UNSENT_CONTENTEDITABLE_DRAFT</div>
+      </form>
+    </main>
+  </body>
+</html>
