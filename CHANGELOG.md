@@ -28,10 +28,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   - Production Tauri `custom-protocol` feature embedding `apps/desktop/dist/` for offline desktop release binaries while preserving Vite HMR in dev mode.
   - Bilingual documentation (`README.md`, `README.zh-CN.md`, `PRIVACY.md`, `SECURITY.md`, `docs/`), Apache-2.0 `LICENSE`, dual-OS GitHub Actions CI (`.github/workflows/ci.yml`), explicit public file manifest & pinned synthetic fixture ZIP hashes, and verification/hygiene/negative-gate/build/public-staging scripts (`scripts/`).
 
+- Unsigned macOS arm64 / Windows x64 installer builds via `.github/workflows/release.yml` (tag or manual trigger). / 新增未签名 macOS arm64 / Windows x64 安装包构建。
+
+### Fixed
+- Code-identifier sub-segment search: `search_archive` now hits inside `cq_core::search_archive` (tokenizer `cq-tok-v3`, index rebuilds on upgrade). / 代码标识符子段搜索：`search_archive` 可命中 `cq_core::search_archive`。
+- Demo deletion markers survive clearing the demo archive, so a deleted demo conversation no longer resurrects after clear + reload. / 演示删除标记在清除演示后保留，已删演示会话重载后不再复活。
+
 ### Known Limitations
 - ChatGPT, DeepSeek, and Claude official exports have **not yet been verified against real user exports**.
 - Local vault and backup files are stored in **plaintext** (no database encryption yet).
 - Unsigned source technical preview; Windows host QA, clean macOS install/WebView click QA, and real Obsidian client testing have not yet been executed.
 - Browser extension, directory watching, local Agent logs, CLI/MCP, multi-vault, and sync are deferred to subsequent releases.
-- Known issue: searching a code-identifier segment alone (e.g. `search_archive`) returns no hits; search the full identifier (e.g. `cq_core::search_archive`). / 已知问题：单独搜索代码标识符子段（如 `search_archive`）无命中，请搜索完整标识符（如 `cq_core::search_archive`）。
-- Known issue: deletion markers for demo-archive conversations are cleared together with the demo archive, so a deleted demo conversation can reappear after clearing and reloading the demo. Personal-scope re-import blocking is unaffected. / 已知问题：演示档案会话的删除标记会随清除演示一并失效，清除并重载演示后已删演示会话可能复活；个人空间防重导不受影响。
