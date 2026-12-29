@@ -43,10 +43,13 @@ cargo build --workspace --locked ${CARGO_EXTRA_FLAGS[@]+"${CARGO_EXTRA_FLAGS[@]}
 bash scripts/check-msrv.sh
 
 if [ "$SKIP_FRONTEND" -eq 0 ]; then
-  echo "==> [5/7] Frontend typecheck, unit tests, Vite build & Tauri custom-protocol check"
+  echo "==> [5/7] Frontend & Extension typecheck, unit tests, Vite builds & Tauri custom-protocol check"
   pnpm --filter @chatquarry/desktop typecheck
   pnpm --filter @chatquarry/desktop test
   pnpm build:desktop
+  pnpm --filter @chatquarry/extension typecheck
+  pnpm --filter @chatquarry/extension test
+  pnpm build:extension
   cargo check -p chatquarry-desktop --features custom-protocol --locked ${CARGO_EXTRA_FLAGS[@]+"${CARGO_EXTRA_FLAGS[@]}"}
 else
   echo "==> [5/7] Frontend checks skipped (--skip-frontend)"
