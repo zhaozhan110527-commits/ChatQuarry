@@ -78,6 +78,7 @@ jobs:
           cd dist-release/${{ matrix.label }}
           mv SHA256SUMS.txt SHA256SUMS-${{ matrix.label }}.txt
           mv RELEASE_METADATA.txt RELEASE_METADATA-${{ matrix.label }}.txt
+          cp ../../INSTALL-unsigned.txt .
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -114,6 +115,7 @@ jobs:
             release-assets/artifacts/*
             release-assets/SHA256SUMS-*.txt
             release-assets/RELEASE_METADATA-*.txt
+            release-assets/INSTALL-unsigned.txt
           fail_on_unmatched_files: true
           body: |
             Unsigned technical-preview installers (macOS arm64 / Windows x64).
@@ -122,3 +124,4 @@ jobs:
             the per-platform SHA256SUMS files. Platform parsers remain
             synthetic-fixture tested only; real platform exports are not
             yet verified.
+See INSTALL-unsigned.txt for unsigned installer instructions.
