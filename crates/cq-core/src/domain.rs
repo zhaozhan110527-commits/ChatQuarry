@@ -125,6 +125,12 @@ pub enum CoreError {
     #[error("conversation has multiple candidate branches without a known active path; select a branch leaf before exporting ({candidate_count} candidates)")]
     BranchSelectionRequired { candidate_count: usize },
 
+    #[error("event_id already committed with a different payload checksum")]
+    EventPayloadMismatch,
+
+    #[error("outer transport event_id does not match inner payload event_id")]
+    EventIdMismatch,
+
     #[error("database error during {context} (sqlite code: {code:?})")]
     Database {
         code: Option<i32>,
