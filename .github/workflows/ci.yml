@@ -70,7 +70,7 @@ jobs:
         run: bash scripts/check-msrv.sh
 
   frontend:
-    name: Desktop Frontend (${{ matrix.os }})
+    name: Desktop & Extension Frontend (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -95,3 +95,12 @@ jobs:
         run: pnpm --filter @chatquarry/desktop test
       - name: Production Vite build
         run: pnpm build:desktop
+
+      - name: Extension TypeScript typecheck
+        run: pnpm --filter @chatquarry/extension typecheck
+
+      - name: Run extension synthetic DOM & security hygiene tests
+        run: pnpm --filter @chatquarry/extension test
+
+      - name: Build MV3 browser extension
+        run: pnpm build:extension
