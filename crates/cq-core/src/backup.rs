@@ -1114,7 +1114,8 @@ impl Vault {
             .map_err(|e| CoreError::from_sqlite(&e, "collect_list_deletion_markers"))
     }
 
-    /// Clears all re-import deletion markers for `scope_id` so the user can explicitly allow
+    /// Clears re-import deletion markers for `scope_id` (for a demo scope, also that
+    /// platform's retired demo markers only) so the user can explicitly allow
     /// re-importing previously deleted conversations (FRAMEWORK_V2 §8).
     pub fn clear_deletion_markers(&mut self, scope_id: &str) -> Result<usize, CoreError> {
         let exists: Option<String> = self
@@ -1135,12 +1136,39 @@ impl Vault {
             .conn_mut()
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|e| CoreError::from_sqlite(&e, "begin_clear_markers_tx"))?;
-        let removed = tx
+        let mut removed = tx
             .execute(
                 "DELETE FROM deletion_markers WHERE scope = ?1",
                 params![scope_id],
             )
             .map_err(|e| CoreError::from_sqlite(&e, "delete_scope_markers"))?;
+        // Clearing one demo scope drops only that platform's retired demo
+        // markers (subset), never other platforms' or legacy entries, so
+        // the user can deliberately bring that platform's demo
+        // conversations back without unblocking the rest. The returned
+        // count is exactly the markers removed here plus above.
+        if crate::search::load_demo_scope_ids(&tx)?.contains(scope_id) {
+            let platform: Option<String> = tx
+                .query_row(
+                    "SELECT platform FROM account_scopes WHERE id = ?1",
+                    params![scope_id],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(|e| CoreError::from_sqlite(&e, "read_scope_platform_for_clear"))?;
+            if let Some(platform) = platform {
+                let retired = crate::search::load_demo_retired_markers(&tx)?;
+                let mut kept = Vec::new();
+                for (scope, pf, tags) in retired {
+                    if pf.as_deref() == Some(platform.as_str()) {
+                        removed += tags.len();
+                    } else {
+                        kept.push((scope, pf, tags));
+                    }
+                }
+                crate::search::save_demo_retired_markers_tx(&tx, &kept)?;
+            }
+        }
         // Advance last_deletion_event_at so prior import_runs do NOT fast-skip when user re-imports!
         tx.execute(
             "INSERT INTO vault_meta(key, value) VALUES(?1, ?2)
