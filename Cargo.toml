@@ -1,6 +1,8 @@
 [workspace]
 members = [
+    "crates/cq-protocol",
     "crates/cq-core",
+    "crates/cq-native-host",
     "apps/desktop/src-tauri",
 ]
 resolver = "2"
