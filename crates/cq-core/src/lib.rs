@@ -28,7 +28,7 @@ pub const MIN_COMPATIBLE_SCHEMA_VERSION: u32 = 1;
 pub const CURRENT_INDEX_VERSION: u32 = 2;
 
 /// Current search analyzer/tokenizer version.
-pub const CURRENT_TOKENIZER_VERSION: &str = "cq-tok-v2";
+pub const CURRENT_TOKENIZER_VERSION: &str = "cq-tok-v3";
 
 /// Current text normalization version.
 pub const CURRENT_NORMALIZATION_VERSION: &str = "cq-norm-v1";
