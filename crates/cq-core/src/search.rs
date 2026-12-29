@@ -32,6 +32,12 @@ const LARGE_BLOCK_PREVIEW_THRESHOLD_BYTES: usize = 128 * 1024; // 128 KiB
 const LARGE_BLOCK_PREVIEW_CHARS: usize = 16_384;
 const MAX_CONTROLLED_SCAN_DOCS: usize = 50_000;
 const DEMO_META_KEY: &str = "demo_scope_ids";
+/// Deletion markers retired from cleared demo scopes, as JSON
+/// `[{"scope": "<old scope id>", "tag": "<hex>"}]`. Demo scope ids are
+/// regenerated on every load, so markers must outlive the scope row itself;
+/// the ingest guard re-checks them (with their original scope id, which is
+/// part of the HMAC) when importing into a demo scope.
+pub(crate) const DEMO_RETIRED_MARKERS_META_KEY: &str = "demo_retired_deletion_markers";
 
 const DEMO_CHATGPT_JSON: &str = include_str!("../../../tests/fixtures/chatgpt/export_v1.json");
 const DEMO_DEEPSEEK_JSON: &str = include_str!("../../../tests/fixtures/deepseek/export_v1.json");
@@ -1070,6 +1076,55 @@ fn tokenize_one_text(raw: &str, emit_subwords: bool, out: &mut Vec<String>) {
                     if let Some(trimmed_digits) = strip_trailing_digits_after_symbol(&lower) {
                         out.push(format!("sym{}", hex_encode(trimmed_digits.as_bytes())));
                     }
+                    // Emit `sym` tokens for contiguous symbol-bearing subsequences so a
+                    // sub-segment query hits: `search_archive` inside
+                    // `cq_core::search_archive`, `ingest.rs` inside `src/ingest.rs`.
+                    // Query-side tokenization emits only the whole-term `sym` token,
+                    // so the index must contain every such subsequence. Bounded:
+                    // runs with many parts only get the whole-run token above.
+                    let mut parts: Vec<String> = Vec::new();
+                    let mut part = String::new();
+                    let mut part_is_alnum: Option<bool> = None;
+                    for c in run.chars() {
+                        let is_alnum = c.is_alphanumeric();
+                        if part_is_alnum == Some(is_alnum) {
+                            part.push(c);
+                        } else {
+                            if !part.is_empty() {
+                                parts.push(std::mem::take(&mut part));
+                            }
+                            part.push(c);
+                            part_is_alnum = Some(is_alnum);
+                        }
+                    }
+                    if !part.is_empty() {
+                        parts.push(part);
+                    }
+                    // Sliding window of at most 13 parts over the whole run,
+                    // so deep paths (parts > 13) still index their filename
+                    // tail (and any 13-part window), bounded O(n * 13).
+                    // Subsequences may start/end on a symbol part
+                    // (`::search_archive`, `search_archive::`) but must
+                    // contain both an alnum and a symbol part.
+                    for start in 0..parts.len() {
+                        let mut sub = String::new();
+                        let mut has_alnum = false;
+                        let mut has_symbol = false;
+                        for part in parts[start..].iter().take(13) {
+                            sub.push_str(part);
+                            if part.chars().next().is_some_and(char::is_alphanumeric) {
+                                has_alnum = true;
+                            } else {
+                                has_symbol = true;
+                            }
+                            if has_alnum && has_symbol {
+                                let sub_lower = sub.to_lowercase();
+                                if sub_lower != lower {
+                                    out.push(format!("sym{}", hex_encode(sub_lower.as_bytes())));
+                                }
+                            }
+                        }
+                    }
                     // Emit alphanumeric subwords across `_`, `.`, `/`, `:`, `-`, `+`, `#`
                     let mut cur = String::new();
                     for c in run.chars() {
@@ -1677,8 +1732,108 @@ pub(crate) fn load_demo_scope_ids(
     let Some(json_str) = raw else {
         return Ok(HashSet::new());
     };
-    let ids: Vec<String> = serde_json::from_str(&json_str).unwrap_or_default();
+    let ids: Vec<String> = serde_json::from_str(&json_str)
+        .map_err(|_| CoreError::InvalidInput("corrupt demo_scope_ids metadata"))?;
     Ok(ids.into_iter().collect())
+}
+
+/// Retired demo deletion markers grouped by original scope id:
+/// (scope, platform, tags). Platform is `None` only for legacy entries
+/// written before platform tracking; those are never subset-cleared.
+pub(crate) type RetiredDemoMarkers = Vec<(String, Option<String>, HashSet<Vec<u8>>)>;
+
+/// Loads retired demo deletion markers grouped by their original scope id.
+pub(crate) fn load_demo_retired_markers(
+    conn: &rusqlite::Connection,
+) -> Result<RetiredDemoMarkers, CoreError> {
+    let raw: Option<String> = conn
+        .query_row(
+            "SELECT value FROM vault_meta WHERE key = ?1",
+            params![DEMO_RETIRED_MARKERS_META_KEY],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(|e| CoreError::from_sqlite(&e, "read_demo_retired_markers"))?;
+    let Some(json_str) = raw else {
+        return Ok(Vec::new());
+    };
+    let entries: Vec<serde_json::Value> = serde_json::from_str(&json_str)
+        .map_err(|_| CoreError::InvalidInput("corrupt demo retired deletion markers"))?;
+    let mut grouped: RetiredDemoMarkers = Vec::new();
+    for entry in entries {
+        let (Some(scope), Some(tag_hex)) = (
+            entry.get("scope").and_then(|v| v.as_str()),
+            entry.get("tag").and_then(|v| v.as_str()),
+        ) else {
+            return Err(CoreError::InvalidInput(
+                "corrupt demo retired deletion marker entry",
+            ));
+        };
+        let platform = match entry.get("platform") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(v) => Some(
+                v.as_str()
+                    .ok_or(CoreError::InvalidInput(
+                        "corrupt demo retired deletion marker platform",
+                    ))?
+                    .to_string(),
+            ),
+        };
+        let tag = hex_decode(tag_hex).ok_or(CoreError::InvalidInput(
+            "corrupt demo retired deletion marker tag",
+        ))?;
+        if let Some((_, _, tags)) = grouped
+            .iter_mut()
+            .find(|(sc, pf, _)| sc == scope && *pf == platform)
+        {
+            tags.insert(tag);
+        } else {
+            grouped.push((scope.to_string(), platform, HashSet::from([tag])));
+        }
+    }
+    Ok(grouped)
+}
+
+/// Persists retired demo markers (deletes the meta key when empty).
+pub(crate) fn save_demo_retired_markers_tx(
+    tx: &Transaction<'_>,
+    retired: &RetiredDemoMarkers,
+) -> Result<(), CoreError> {
+    if retired.iter().all(|(_, _, t)| t.is_empty()) {
+        tx.execute(
+            "DELETE FROM vault_meta WHERE key = ?1",
+            params![DEMO_RETIRED_MARKERS_META_KEY],
+        )
+        .map_err(|e| CoreError::from_sqlite(&e, "delete_demo_retired_markers"))?;
+        return Ok(());
+    }
+    let entries: Vec<serde_json::Value> = retired
+        .iter()
+        .flat_map(|(scope, platform, set)| {
+            set.iter().map(move |tag| {
+                serde_json::json!({"scope": scope, "platform": platform, "tag": hex_encode(tag)})
+            })
+        })
+        .collect();
+    let val = serde_json::to_string(&entries)
+        .map_err(|_| CoreError::InvalidInput("cannot serialize demo retired markers"))?;
+    tx.execute(
+        "INSERT INTO vault_meta(key, value) VALUES(?1, ?2)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        params![DEMO_RETIRED_MARKERS_META_KEY, &val],
+    )
+    .map_err(|e| CoreError::from_sqlite(&e, "save_demo_retired_markers"))?;
+    Ok(())
+}
+
+fn hex_decode(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 2 != 0 {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
 }
 
 fn save_demo_scope_ids_tx(tx: &Transaction<'_>, ids: &HashSet<String>) -> Result<(), CoreError> {
@@ -3388,6 +3543,46 @@ impl Vault {
                 params![scope_id],
             )
             .map_err(|e| CoreError::from_sqlite(&e, "delete_demo_import_runs"))?;
+            // Retire deletion markers into vault_meta BEFORE deleting them:
+            // a later demo reload creates fresh scope ids, and without this
+            // a conversation the user deleted from the demo would resurrect.
+            {
+                let mut stmt = tx
+                    .prepare("SELECT tag FROM deletion_markers WHERE scope = ?1")
+                    .map_err(|e| CoreError::from_sqlite(&e, "prepare_demo_markers"))?;
+                let tags: Vec<Vec<u8>> = stmt
+                    .query_map(params![scope_id], |r| r.get::<_, Vec<u8>>(0))
+                    .map_err(|e| CoreError::from_sqlite(&e, "query_demo_markers"))?
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|e| CoreError::from_sqlite(&e, "collect_demo_markers"))?;
+                drop(stmt);
+                if !tags.is_empty() {
+                    let platform: Option<String> = tx
+                        .query_row(
+                            "SELECT platform FROM account_scopes WHERE id = ?1",
+                            params![scope_id],
+                            |r| r.get(0),
+                        )
+                        .optional()
+                        .map_err(|e| CoreError::from_sqlite(&e, "read_demo_scope_platform"))?;
+                    let mut retired = load_demo_retired_markers(&tx)?;
+                    for tag in tags {
+                        if let Some((_, _, set)) = retired
+                            .iter_mut()
+                            .find(|(sc, pf, _)| sc == scope_id && *pf == platform)
+                        {
+                            set.insert(tag);
+                        } else {
+                            retired.push((
+                                scope_id.clone(),
+                                platform.clone(),
+                                HashSet::from([tag]),
+                            ));
+                        }
+                    }
+                    save_demo_retired_markers_tx(&tx, &retired)?;
+                }
+            }
             tx.execute(
                 "DELETE FROM deletion_markers WHERE scope = ?1",
                 params![scope_id],
