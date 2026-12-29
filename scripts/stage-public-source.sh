@@ -153,11 +153,12 @@ if resolved_dest == root_real or root_real in resolved_dest.parents:
 
 # Refuse active vault, key, or pre-restore backup directories (and any descendants/aliases),
 # using casefolded name checks so case-insensitive volumes cannot bypass via `.CQ-KEYS` etc. (R5-01).
-VAULT_MARKERS = {"archive.sqlite3", "archive.sqlite3-wal", "archive.sqlite3-shm", "vault.lock"}
-FORBIDDEN_DIR_NAMES = {".cq-keys", ".cq-pre-restore-backups"}
+VAULT_MARKERS = {"archive.sqlite3", "archive.sqlite3-wal", "archive.sqlite3-shm", "vault.lock", "ipc.token", "ipc.sock", "ipc.lock"}
+FORBIDDEN_DIR_NAMES = {".cq-keys", ".cq-pre-restore-backups", ".cq-runtime"}
 
 for anc in [resolved_dest, *resolved_dest.parents]:
-    if anc.name.casefold() in FORBIDDEN_DIR_NAMES:
+    anc_low = anc.name.casefold()
+    if anc_low in FORBIDDEN_DIR_NAMES or anc_low.startswith(".cq-runtime-"):
         print(f"Refusing destination inside protected ChatQuarry directory: {anc}", file=sys.stderr)
         sys.exit(1)
     if anc.exists() and anc.is_dir():
