@@ -33,6 +33,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - Code-identifier sub-segment search: `search_archive` now hits inside `cq_core::search_archive` (tokenizer `cq-tok-v3`, index rebuilds on upgrade). / 代码标识符子段搜索：`search_archive` 可命中 `cq_core::search_archive`。
 - Demo deletion markers survive clearing the demo archive, so a deleted demo conversation no longer resurrects after clear + reload. / 演示删除标记在清除演示后保留，已删演示会话重载后不再复活。
+- Release installer builds: Windows MSI uses numeric WiX version `0.1.0.0` (MSI rejects the `alpha` pre-release identifier in `0.1.0-alpha.0`; app version unchanged), and the macOS release job uses the `macos-15` runner (`macos-14` was retired by GitHub). / 安装包构建：Windows MSI 使用数字 WiX 版本 `0.1.0.0`（MSI 不接受 `0.1.0-alpha.0` 的 alpha 标识，应用版本不变），macOS 发布任务改用 `macos-15` runner（`macos-14` 已被 GitHub 退役）。
 
 ### Known Limitations
 - ChatGPT, DeepSeek, and Claude official exports have **not yet been verified against real user exports**.
