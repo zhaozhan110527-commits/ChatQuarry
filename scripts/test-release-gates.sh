@@ -265,6 +265,9 @@ assert_fails "B5-03 R5-01 stage-public-source into .CQ-KEYS/out" bash "$ROOT_DIR
 assert_fails "B5-03 R5-01 stage-public-source into .CQ-PRE-RESTORE-BACKUPS/out" bash "$ROOT_DIR/scripts/stage-public-source.sh" "$R5_BASE/.CQ-PRE-RESTORE-BACKUPS/out"
 assert_fails "B5-03 R5-01 build-release into .CQ-KEYS/release" bash "$ROOT_DIR/scripts/build-release.sh" --out-dir "$R5_BASE/.CQ-KEYS/release"
 assert_fails "B5-03 R5-01 build-release into .CQ-PRE-RESTORE-BACKUPS/release" bash "$ROOT_DIR/scripts/build-release.sh" --out-dir "$R5_BASE/.CQ-PRE-RESTORE-BACKUPS/release"
+assert_fails "R2-N01 stage-public-source into .cq-runtime-abcdef123456/out" bash "$ROOT_DIR/scripts/stage-public-source.sh" "$R5_BASE/.cq-runtime-abcdef123456/out"
+assert_fails "R2-N01 build-release into .CQ-RUNTIME-ABCDEF123456/release" bash "$ROOT_DIR/scripts/build-release.sh" --out-dir "$R5_BASE/.CQ-RUNTIME-ABCDEF123456/release"
+probe_hygiene_reject "R2-N01 custom runtime dir in public tree" ".cq-runtime-abcdef123456/ipc.lock"
 
 if [ -n "$(find "$R5_KEYS" -mindepth 1)" ] || [ -n "$(find "$R5_PRE" -mindepth 1)" ]; then
   echo "[GATE TEST FAIL] R5-01 created files inside protected .cq-keys or .cq-pre-restore-backups!" >&2
