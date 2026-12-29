@@ -74,6 +74,15 @@ else
   exit 1
 fi
 
+# Windows Python prints CRLF line endings; command substitution strips only the
+# trailing LF, leaving a CR glued to the end of every captured path (which then
+# breaks `cp "$path"` on Windows). Strip CR from Python-captured values below.
+# This cannot mangle a legitimate path: CR in paths is rejected above and in
+# each Python helper before it prints.
+strip_cr() {
+  printf '%s' "$1" | tr -d '\r'
+}
+
 VERSION="$(sed -n 's/^version = "\([^"]*\)"$/\1/p' "$ROOT_DIR/Cargo.toml" | head -n 1)"
 if [ -z "$VERSION" ]; then
   echo "Failed to read workspace version from Cargo.toml" >&2
@@ -204,6 +213,7 @@ for anc in [resolved, *resolved.parents]:
 print(resolved_str)
 PY
 )"
+OUT_DIR="$(strip_cr "$OUT_DIR")"
 
 cd "$ROOT_DIR"
 
@@ -257,6 +267,7 @@ if not m:
 print(m.group(1))
 PY
 )"
+FRONTEND_ENTRY="$(strip_cr "$FRONTEND_ENTRY")"
 echo "    Frontend production entry: $FRONTEND_ENTRY"
 
 echo "==> [3/6] Verifying Tauri custom-protocol production feature graph and Cargo target dir"
@@ -287,6 +298,7 @@ if any(ch in real_tdir for ch in ("\n", "\r", "\x00")):
 print(real_tdir)
 PY
 )"
+CARGO_TARGET_ROOT="$(strip_cr "$CARGO_TARGET_ROOT")"
 
 BUILT_ARTIFACTS=()
 BUILT_BIN_PATH=""
@@ -313,6 +325,7 @@ if [ "$RUN_BUNDLE" -eq 1 ]; then
   # or delete any file in the caller's target/ or custom CARGO_TARGET_DIR (R4-02).
   BUNDLE_TARGET_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cq-bundle-target.XXXXXX")"
   BUNDLE_TARGET_REAL="$("$PYTHON_BIN" -c 'import os, sys; p = os.path.realpath(sys.argv[1]); assert "\n" not in p and "\r" not in p; print(p)' "$BUNDLE_TARGET_DIR")"
+  BUNDLE_TARGET_REAL="$(strip_cr "$BUNDLE_TARGET_REAL")"
 
   (cd "$ROOT_DIR/apps/desktop/src-tauri" && CARGO_TARGET_DIR="$BUNDLE_TARGET_REAL" cargo tauri build -- --locked ${CARGO_EXTRA_FLAGS[@]+"${CARGO_EXTRA_FLAGS[@]}"})
 
@@ -389,6 +402,7 @@ for b in sorted(bundles, key=lambda p: p.name):
     print("BUNDLE:" + str(b))
 PY
 )"
+  COLLECTED_BUNDLE_FILES="$(strip_cr "$COLLECTED_BUNDLE_FILES")"
 
   mkdir -p "$OUT_DIR/artifacts"
   while IFS= read -r line; do
@@ -482,6 +496,7 @@ if target_root not in real_exe.parents:
 print(str(real_exe))
 PY
 )"
+  BUILT_BIN_PATH="$(strip_cr "$BUILT_BIN_PATH")"
 fi
 
 mkdir -p "$OUT_DIR/artifacts"
