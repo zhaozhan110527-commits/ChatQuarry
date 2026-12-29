@@ -4,6 +4,7 @@
 //! the WebView frontend communicates only through allowlisted typed commands.
 
 mod commands;
+mod ipc_server;
 
 use std::path::PathBuf;
 
@@ -871,5 +872,449 @@ mod tests {
         assert_eq!(cleared_cnt, 1);
 
         state.shutdown();
+    }
+
+    #[test]
+    fn desktop_extension_ipc_end_to_end_via_native_host_relay_and_restart_persistence() {
+        use cq_protocol::{
+            client_handshake, connect_desktop_ipc, encode_base64, read_json_frame, sha256_hex,
+            write_wire_frame, IpcRequest, IpcResponse, IPC_PROTOCOL_VERSION,
+        };
+        use std::io::Cursor;
+
+        let tmp = TempDir::new().expect("tempdir");
+        let vault_dir = tmp.path().join("vault");
+        let state = AppState::open_at(vault_dir.clone());
+        assert_eq!(state.ipc_status(), "active");
+        let runtime_dir = state
+            .ipc_runtime_dir()
+            .expect("LocalIpcServer must be active while vault is open");
+
+        // Verify .cq-runtime token and socket exist with 0600 on Unix.
+        let token_path = runtime_dir.join("ipc.token");
+        assert!(token_path.is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&token_path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600, "ipc.token must be owner-only 0600");
+            let sock_path = runtime_dir.join("ipc.sock");
+            let smode = std::fs::metadata(&sock_path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(smode, 0o600, "ipc.sock must be owner-only 0600");
+        }
+
+        // Load isolated demo archive first to verify Ping NEVER exposes demo scopes to extension.
+        state.load_demo_archive().expect("load demo");
+
+        // Helper: send a batch of requests through the real `cq_native_host::relay_stdio_session`.
+        let run_relay = |reqs: &[IpcRequest]| -> Vec<IpcResponse> {
+            let mut in_buf = Vec::new();
+            for r in reqs {
+                write_wire_frame(&mut in_buf, r).expect("encode req frame");
+            }
+            let mut reader = Cursor::new(in_buf);
+            let mut out_buf = Vec::new();
+            cq_native_host::relay_stdio_session(&mut reader, &mut out_buf, &runtime_dir)
+                .expect("relay session");
+            let mut out_reader = Cursor::new(out_buf);
+            let mut resps = Vec::new();
+            while let Some(resp) =
+                read_json_frame::<_, IpcResponse>(&mut out_reader).expect("decode resp frame")
+            {
+                resps.push(resp);
+            }
+            resps
+        };
+
+        // 1. Ping excludes demo scopes; CreateDefaultScope requires user_confirmed=true.
+        let step1 = run_relay(&[
+            IpcRequest::Ping,
+            IpcRequest::CreateDefaultScope {
+                platform: "chatgpt".into(),
+                display_name: "未确认空间".into(),
+                user_confirmed: false,
+            },
+            IpcRequest::CreateDefaultScope {
+                platform: "chatgpt".into(),
+                display_name: "ChatGPT（浏览器保存）".into(),
+                user_confirmed: true,
+            },
+        ]);
+        assert_eq!(step1.len(), 3);
+        match &step1[0] {
+            IpcResponse::Pong {
+                protocol_version,
+                vault_ready,
+                scopes,
+                ..
+            } => {
+                assert_eq!(*protocol_version, IPC_PROTOCOL_VERSION);
+                assert!(*vault_ready);
+                assert!(
+                    scopes.is_empty(),
+                    "demo scopes must not be returned by Ping"
+                );
+            }
+            other => panic!("expected Pong, got {other:?}"),
+        }
+        match &step1[1] {
+            IpcResponse::Error { code, .. } => assert_eq!(code, "confirmation_required"),
+            other => panic!("expected confirmation_required, got {other:?}"),
+        }
+        let scope_id = match &step1[2] {
+            IpcResponse::ScopeCreated { scope } => {
+                assert_eq!(scope.platform, "chatgpt");
+                assert_eq!(scope.display_name, "ChatGPT（浏览器保存）");
+                scope.id.clone()
+            }
+            other => panic!("expected ScopeCreated, got {other:?}"),
+        };
+
+        // 2. Multi-chunk authenticated SaveWebCaptureChunk -> commits atomically -> searchable!
+        let make_capture_bytes = |event_id: &str, body: &str| -> Vec<u8> {
+            serde_json::to_vec(&serde_json::json!({
+                "schema_version": "chatquarry-web-capture-v1",
+                "event_id": event_id,
+                "platform": "chatgpt",
+                "adapter_id": "browser_ext_chatgpt_dom",
+                "adapter_version": "0.1.0-exp",
+                "captured_at_ms": 1_740_000_000_000i64,
+                "page_url": "https://chatgpt.com/c/67b00000-0000-4000-8000-000000000001",
+                "conversation": {
+                    "native_id": "67b00000-0000-4000-8000-000000000001",
+                    "title": "端到端中继通道测试",
+                    "completeness": "partial",
+                    "dom_signature_version": "chatgpt-dom-v1-synthetic",
+                    "messages": [
+                        {
+                            "native_id": "ipc-m1",
+                            "position": 0,
+                            "role": "user",
+                            "blocks": [{ "kind": "markdown", "body": "通过本地安全中继保存对话。" }]
+                        },
+                        {
+                            "native_id": "ipc-m2",
+                            "position": 1,
+                            "role": "assistant",
+                            "blocks": [{ "kind": "markdown", "body": body }]
+                        }
+                    ]
+                },
+                "diagnostics": {
+                    "warning_codes": ["experimental_synthetic_dom_adapter"],
+                    "skipped_attachment_count": 0
+                }
+            }))
+            .expect("serialize ipc capture")
+        };
+
+        let ev1 = "10101010-1010-4010-8010-101010101010";
+        let payload1 = make_capture_bytes(ev1, "中文两字词检索与校验均已落库生效。");
+        let sha1 = sha256_hex(&payload1);
+        let split1 = payload1.len() / 3;
+        let split2 = (payload1.len() * 2) / 3;
+        let chunks = [
+            &payload1[..split1],
+            &payload1[split1..split2],
+            &payload1[split2..],
+        ];
+
+        let chunk_reqs: Vec<IpcRequest> = chunks
+            .iter()
+            .enumerate()
+            .map(|(i, c)| IpcRequest::SaveWebCaptureChunk {
+                event_id: ev1.into(),
+                scope_id: scope_id.clone(),
+                chunk_index: i as u32,
+                chunk_total: 3,
+                payload_sha256: sha1.clone(),
+                chunk_base64: encode_base64(c),
+            })
+            .collect();
+
+        let chunk_resps = run_relay(&chunk_reqs);
+        assert_eq!(chunk_resps.len(), 3);
+        assert!(matches!(
+            chunk_resps[0],
+            IpcResponse::ChunkAck {
+                chunk_index: 0,
+                chunk_total: 3,
+                ..
+            }
+        ));
+        assert!(matches!(
+            chunk_resps[1],
+            IpcResponse::ChunkAck {
+                chunk_index: 1,
+                chunk_total: 3,
+                ..
+            }
+        ));
+        match &chunk_resps[2] {
+            IpcResponse::SaveCommitted { report } => {
+                assert_eq!(report.status, "committed");
+                assert_eq!(report.inserted_conversations, 1);
+                assert_eq!(report.inserted_messages, 2);
+            }
+            other => panic!("expected SaveCommitted, got {other:?}"),
+        }
+
+        // Immediate Chinese 2-char search via Desktop AppState hits the browser-saved conversation!
+        let found = state
+            .search_archive(SearchQuery::simple("中继"))
+            .expect("search 中继");
+        assert_eq!(found.total_conversations, 1);
+
+        // 3. Repeat save (new event_id, same content -> 0 dupes), duplicate event_id, tampered payload, tampered sha256.
+        let ev2 = "20202020-2020-4020-8020-202020202020";
+        let payload2 = make_capture_bytes(ev2, "中文两字词检索与校验均已落库生效。");
+        let sha2 = sha256_hex(&payload2);
+        let tampered_ev1 = make_capture_bytes(ev1, "被篡改的正文");
+        let sha_tampered = sha256_hex(&tampered_ev1);
+
+        let edge_resps = run_relay(&[
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: ev2.into(),
+                scope_id: scope_id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha2,
+                chunk_base64: encode_base64(&payload2),
+            },
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: ev1.into(),
+                scope_id: scope_id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha1.clone(),
+                chunk_base64: encode_base64(&payload1),
+            },
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: ev1.into(),
+                scope_id: scope_id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha_tampered,
+                chunk_base64: encode_base64(&tampered_ev1),
+            },
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: "30303030-3030-4030-8030-303030303030".into(),
+                scope_id: scope_id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: "0".repeat(64),
+                chunk_base64: encode_base64(&payload2),
+            },
+        ]);
+        assert_eq!(edge_resps.len(), 4);
+        match &edge_resps[0] {
+            IpcResponse::SaveCommitted { report } => {
+                assert_eq!(report.status, "committed");
+                assert_eq!(report.inserted_conversations, 0);
+                assert_eq!(report.inserted_messages, 0);
+            }
+            other => panic!("expected deduped SaveCommitted, got {other:?}"),
+        }
+        match &edge_resps[1] {
+            IpcResponse::SaveCommitted { report } => assert_eq!(report.status, "duplicate_event"),
+            other => panic!("expected duplicate_event, got {other:?}"),
+        }
+        match &edge_resps[2] {
+            IpcResponse::Error { code, .. } => assert_eq!(code, "event_id_payload_mismatch"),
+            other => panic!("expected event_id_payload_mismatch, got {other:?}"),
+        }
+        match &edge_resps[3] {
+            IpcResponse::Error { code, .. } => assert_eq!(code, "payload_checksum_mismatch"),
+            other => panic!("expected payload_checksum_mismatch, got {other:?}"),
+        }
+
+        // 4. Direct client with WRONG session token MUST fail mutual HMAC handshake!
+        let mut raw_stream = connect_desktop_ipc(&runtime_dir).expect("connect ipc");
+        let wrong_token = [0xABu8; 32];
+        assert!(
+            client_handshake(&mut raw_stream, &wrong_token).is_err(),
+            "wrong session token must be rejected by mutual HMAC handshake"
+        );
+
+        // Clear demo archive and shut down cleanly -> runtime artifacts must be removed & relay reports desktop_not_running.
+        state.clear_demo_archive().expect("clear demo");
+        state.shutdown();
+
+        assert!(
+            !token_path.exists(),
+            "ipc.token must be removed on shutdown"
+        );
+        #[cfg(unix)]
+        assert!(
+            !runtime_dir.join("ipc.sock").exists(),
+            "ipc.sock must be removed on shutdown"
+        );
+
+        let offline_resps = run_relay(&[IpcRequest::Ping]);
+        assert_eq!(offline_resps.len(), 1);
+        match &offline_resps[0] {
+            IpcResponse::Error { code, .. } => assert_eq!(code, "desktop_not_running"),
+            other => panic!("expected desktop_not_running after shutdown, got {other:?}"),
+        }
+
+        // 5. Reopen desktop AppState (simulating restart) -> browser-saved conversation persists and stays searchable!
+        let reopened = AppState::open_at(vault_dir);
+        let found_after_restart = reopened
+            .search_archive(SearchQuery::simple("中继"))
+            .expect("search after restart");
+        assert_eq!(found_after_restart.total_conversations, 1);
+        reopened.shutdown();
+    }
+
+    #[test]
+    fn ext_b06_b07_b10_n08_ipc_concurrency_fast_shutdown_event_binding_and_chunk_cap() {
+        use cq_protocol::{
+            client_handshake, connect_desktop_ipc, encode_base64, read_json_frame,
+            read_session_token, sha256_hex, write_wire_frame, IpcRequest, IpcResponse,
+            MAX_RAW_CHUNK_BYTES,
+        };
+        use std::io::{Cursor, Write};
+        use std::time::{Duration, Instant};
+
+        let tmp = TempDir::new().expect("tempdir");
+        let state = AppState::open_at(tmp.path().join("vault"));
+        let runtime_dir = state.ipc_runtime_dir().expect("ipc active");
+        let scope_a = state
+            .create_account_scope("chatgpt", "并发测试空间A")
+            .expect("scope a");
+        let scope_b = state
+            .create_account_scope("chatgpt", "并发测试空间B")
+            .expect("scope b");
+
+        let run_relay = |reqs: &[IpcRequest]| -> Vec<IpcResponse> {
+            let mut in_buf = Vec::new();
+            for r in reqs {
+                write_wire_frame(&mut in_buf, r).expect("encode");
+            }
+            let mut reader = Cursor::new(in_buf);
+            let mut out_buf = Vec::new();
+            cq_native_host::relay_stdio_session(&mut reader, &mut out_buf, &runtime_dir)
+                .expect("relay");
+            let mut out_reader = Cursor::new(out_buf);
+            let mut resps = Vec::new();
+            while let Some(resp) = read_json_frame::<_, IpcResponse>(&mut out_reader).unwrap() {
+                resps.push(resp);
+            }
+            resps
+        };
+
+        // 1. EXT-B06: Connect an authenticated client that sends a HALF frame header and stalls!
+        let token = read_session_token(&runtime_dir).expect("read token");
+        let mut stalled_client = connect_desktop_ipc(&runtime_dir).expect("connect stalled");
+        client_handshake(&mut stalled_client, &token).expect("stalled handshake");
+        stalled_client
+            .write_all(&[0x10, 0x00])
+            .expect("write half header");
+        stalled_client.flush().expect("flush half header");
+
+        // Second concurrent client MUST complete Ping + Save immediately without being blocked!
+        let ev_shared = "c6000000-0000-4000-8000-000000000001";
+        let payload = serde_json::to_vec(&serde_json::json!({
+            "schema_version": "chatquarry-web-capture-v1",
+            "event_id": ev_shared,
+            "platform": "chatgpt",
+            "adapter_id": "browser_ext_chatgpt",
+            "adapter_version": "0.1.0-synthetic",
+            "evidence": "synthetic_only",
+            "captured_at_ms": 1_740_000_000_000i64,
+            "page_url": "https://chatgpt.com/c/b06-conc-conv",
+            "conversation": {
+                "native_id": "b06-conc-conv",
+                "title": "并发不阻塞与作用域隔离",
+                "completeness": "partial",
+                "dom_signature_version": "chatgpt-dom-v1",
+                "messages": [
+                    { "native_id": "c1", "position": 0, "role": "user", "blocks": [{ "kind": "markdown", "body": "测试并发请求" }] }
+                ]
+            }
+        }))
+        .unwrap();
+        let sha = sha256_hex(&payload);
+
+        let t0 = Instant::now();
+        let resps = run_relay(&[
+            IpcRequest::Ping,
+            // EXT-B10: non-chatgpt default scope rejected
+            IpcRequest::CreateDefaultScope {
+                platform: "deepseek".into(),
+                display_name: "DeepSeek".into(),
+                user_confirmed: true,
+            },
+            // EXT-B07: mismatched outer vs inner event_id rejected
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: "c6000000-0000-4000-8000-000000000099".into(),
+                scope_id: scope_a.id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha.clone(),
+                chunk_base64: encode_base64(&payload),
+            },
+            // EXT-N08: single chunk > 180 KiB raw rejected
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: "c6000000-0000-4000-8000-000000000088".into(),
+                scope_id: scope_a.id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: "a".repeat(64),
+                chunk_base64: encode_base64(&vec![b'x'; MAX_RAW_CHUNK_BYTES + 1]),
+            },
+            // EXT-B07: same event_id across scope_a and scope_b both commit in their isolated scopes
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: ev_shared.into(),
+                scope_id: scope_a.id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha.clone(),
+                chunk_base64: encode_base64(&payload),
+            },
+            IpcRequest::SaveWebCaptureChunk {
+                event_id: ev_shared.into(),
+                scope_id: scope_b.id.clone(),
+                chunk_index: 0,
+                chunk_total: 1,
+                payload_sha256: sha,
+                chunk_base64: encode_base64(&payload),
+            },
+        ]);
+        assert!(
+            t0.elapsed() < Duration::from_secs(3),
+            "second client must not be blocked by stalled first client"
+        );
+        assert_eq!(resps.len(), 6);
+        assert!(matches!(resps[0], IpcResponse::Pong { .. }));
+        assert!(matches!(
+            &resps[1],
+            IpcResponse::Error { code, .. } if code == "unsupported_platform"
+        ));
+        assert!(matches!(
+            &resps[2],
+            IpcResponse::Error { code, .. } if code == "event_id_mismatch"
+        ));
+        assert!(matches!(
+            &resps[3],
+            IpcResponse::Error { code, .. } if code == "security_limit_exceeded"
+        ));
+        assert!(matches!(
+            &resps[4],
+            IpcResponse::SaveCommitted { report } if report.status == "committed" && report.scope_id == scope_a.id
+        ));
+        assert!(matches!(
+            &resps[5],
+            IpcResponse::SaveCommitted { report } if report.status == "committed" && report.scope_id == scope_b.id
+        ));
+
+        // 2. EXT-B06: Shutdown MUST complete rapidly (< 2s) even while stalled_client stays connected!
+        let shut_t0 = Instant::now();
+        state.shutdown();
+        assert!(
+            shut_t0.elapsed() < Duration::from_secs(2),
+            "shutdown must not hang on stalled IPC client"
+        );
+        drop(stalled_client);
     }
 }
