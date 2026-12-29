@@ -9,8 +9,10 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+use crate::ipc_server::LocalIpcServer;
 
 use cq_core::adapters;
 use cq_core::domain::{
@@ -142,6 +144,8 @@ fn core_error_code(err: &CoreError) -> &'static str {
         CoreError::BackupCorrupt(_) => "backup_corrupt",
         CoreError::FileAlreadyExists => "file_already_exists",
         CoreError::BranchSelectionRequired { .. } => "branch_selection_required",
+        CoreError::EventPayloadMismatch => "event_id_payload_mismatch",
+        CoreError::EventIdMismatch => "event_id_mismatch",
         CoreError::Database { .. } => "database_error",
         CoreError::Io { .. } => "io_error",
     }
@@ -237,21 +241,25 @@ fn default_true() -> bool {
     true
 }
 
-enum VaultSlot {
+pub(crate) enum VaultSlot {
     Open(Vault),
     Closed,
     Failed(CommandError),
 }
 
 pub struct AppState {
-    vault: Mutex<VaultSlot>,
+    vault: Arc<Mutex<VaultSlot>>,
     staged_handles: Mutex<HashMap<String, StagedFileHandle>>,
     staged_restore_handles: Mutex<HashMap<String, StagedRestoreHandle>>,
+    ipc_server: Mutex<Option<LocalIpcServer>>,
+    #[cfg_attr(not(test), allow(dead_code))]
+    ipc_status: String,
 }
 
 impl AppState {
     pub fn open_at(vault_dir: PathBuf) -> Self {
-        let slot = match Vault::open(vault_dir) {
+        let mut opened_ok = false;
+        let slot = match Vault::open(&vault_dir) {
             Ok(mut vault) => {
                 // B3-01: Upgrade/rebuild drifted or historical unindexed vaults automatically on open.
                 // If rebuild fails, keep the vault open in `rebuild_required` canonical-fallback mode so
@@ -259,15 +267,43 @@ impl AppState {
                 if vault.needs_index_rebuild().unwrap_or(false) {
                     let _ = vault.rebuild_search_index();
                 }
+                opened_ok = true;
                 VaultSlot::Open(vault)
             }
             Err(err) => VaultSlot::Failed(CommandError::from_core(err)),
         };
+        let vault_arc = Arc::new(Mutex::new(slot));
+        let (ipc_server, ipc_status) = if opened_ok {
+            match cq_protocol::runtime_dir_for_vault(&vault_dir) {
+                Ok(rdir) => match LocalIpcServer::start(rdir, Arc::clone(&vault_arc)) {
+                    Ok(srv) => (Some(srv), "active".to_string()),
+                    Err(err) => (None, format!("error:{}", err.code())),
+                },
+                Err(err) => (None, format!("error:{}", err.code())),
+            }
+        } else {
+            (None, "disabled".to_string())
+        };
         Self {
-            vault: Mutex::new(slot),
+            vault: vault_arc,
             staged_handles: Mutex::new(HashMap::new()),
             staged_restore_handles: Mutex::new(HashMap::new()),
+            ipc_server: Mutex::new(ipc_server),
+            ipc_status,
         }
+    }
+
+    #[cfg(test)]
+    pub fn ipc_runtime_dir(&self) -> Option<PathBuf> {
+        self.ipc_server
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|s| s.runtime_dir().clone()))
+    }
+
+    #[cfg(test)]
+    pub fn ipc_status(&self) -> &str {
+        &self.ipc_status
     }
 
     pub fn rebuild_search_index(&self) -> Result<usize, CommandError> {
@@ -276,9 +312,11 @@ impl AppState {
 
     pub fn failed(err: CommandError) -> Self {
         Self {
-            vault: Mutex::new(VaultSlot::Failed(err)),
+            vault: Arc::new(Mutex::new(VaultSlot::Failed(err))),
             staged_handles: Mutex::new(HashMap::new()),
             staged_restore_handles: Mutex::new(HashMap::new()),
+            ipc_server: Mutex::new(None),
+            ipc_status: "disabled".to_string(),
         }
     }
 
@@ -788,6 +826,11 @@ impl AppState {
     }
 
     pub fn shutdown(&self) {
+        if let Ok(mut ipc) = self.ipc_server.lock() {
+            if let Some(mut srv) = ipc.take() {
+                srv.stop();
+            }
+        }
         if let Ok(mut handles) = self.staged_handles.lock() {
             handles.clear();
         }
@@ -800,6 +843,12 @@ impl AppState {
                 let _ = vault.close();
             }
         }
+    }
+}
+
+impl Drop for AppState {
+    fn drop(&mut self) {
+        self.shutdown();
     }
 }
 
