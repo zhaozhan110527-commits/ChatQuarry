@@ -1,5 +1,6 @@
 .gitattributes
 .github/workflows/ci.yml
+.github/workflows/release.yml
 .gitignore
 CHANGELOG.md
 Cargo.lock
