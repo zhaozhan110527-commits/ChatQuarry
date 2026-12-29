@@ -3,6 +3,8 @@
 > **All your AI conversations. One local, searchable archive.**  
 > [简体中文](README.zh-CN.md) · [Compatibility Matrix](docs/COMPATIBILITY_MATRIX.md) · [Build & Test](docs/BUILD_AND_TEST.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
+Unsigned installer builds include `INSTALL-unsigned.txt` with first-launch steps for macOS Gatekeeper / Windows SmartScreen and SHA-256 verification.
+
 **Status:** `v0.1.0-alpha.0` Technical Preview (unsigned source preview — not yet signed or notarized for general end-user distribution).
 
 > [!IMPORTANT]
