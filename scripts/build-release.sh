@@ -504,12 +504,18 @@ cp "$BUILT_BIN_PATH" "$OUT_DIR/artifacts/$EXPECTED_BIN_NAME"
 BUILT_ARTIFACTS+=("artifacts/$EXPECTED_BIN_NAME")
 
 echo "==> [5/6] Verifying embedded production frontend assets inside $EXPECTED_BIN_NAME"
-"$PYTHON_BIN" - "$OUT_DIR/artifacts/$EXPECTED_BIN_NAME" "$FRONTEND_ENTRY" <<'PY'
+# FRONTEND_ENTRY is a web path (/assets/index-*.js), not a filesystem path.
+# Git Bash/MSYS rewrites leading-slash arguments to native Windows programs
+# (e.g. C:/Program Files/Git/assets/...), so pass it without the leading
+# slash and restore it in Python; also disable MSYS conversion for this
+# invocation only (other native calls still need POSIX->Windows conversion).
+MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
+  "$PYTHON_BIN" - "$OUT_DIR/artifacts/$EXPECTED_BIN_NAME" "${FRONTEND_ENTRY#/}" <<'PY'
 import sys
 from pathlib import Path
 
 bin_path = Path(sys.argv[1])
-entry = sys.argv[2].encode("utf-8")
+entry = ("/" + sys.argv[2].lstrip("/")).encode("utf-8")
 data = bin_path.read_bytes()
 
 if b"/index.html" not in data:
