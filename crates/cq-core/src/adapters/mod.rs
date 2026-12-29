@@ -6,6 +6,7 @@ pub mod chatgpt;
 pub mod claude;
 pub mod deepseek;
 pub mod manual;
+pub mod web_capture;
 
 use std::collections::HashSet;
 use std::fs::File;
@@ -1231,6 +1232,38 @@ fn detect_and_stream_json_file<F>(
 where
     F: FnMut(usize, CanonicalConversation) -> Result<(), CoreError>,
 {
+    // Peek first non-whitespace byte: a JSON object `{` may be a `chatquarry-web-capture-v1`
+    // fallback file exported by the browser extension.
+    let first_non_ws = {
+        let mut b = [0u8; 1];
+        let mut found = None;
+        for _ in 0..4096 {
+            let n = file
+                .read(&mut b)
+                .map_err(|e| CoreError::from_io(&e, "peek_json_first_byte"))?;
+            if n == 0 {
+                break;
+            }
+            if !b[0].is_ascii_whitespace() {
+                found = Some(b[0]);
+                break;
+            }
+        }
+        file.seek(SeekFrom::Start(0))
+            .map_err(|e| CoreError::from_io(&e, "rewind_after_json_peek"))?;
+        found
+    };
+
+    if first_non_ws == Some(b'{') {
+        return web_capture::stream_json_reader(
+            file,
+            limits,
+            is_demo,
+            explicit_platform,
+            on_conversation,
+        );
+    }
+
     let detected = {
         let mut probe_budget = SourceBudget::new(*limits);
         let reader = BudgetedReader::new(&mut file, 0, false, &mut probe_budget);
