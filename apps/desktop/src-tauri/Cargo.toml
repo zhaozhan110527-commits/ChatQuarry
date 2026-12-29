@@ -18,9 +18,11 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
 cq-core = { path = "../../../crates/cq-core" }
+cq-protocol = { path = "../../../crates/cq-protocol" }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
 
 [dev-dependencies]
+cq-native-host = { path = "../../../crates/cq-native-host" }
 tempfile = "3"
