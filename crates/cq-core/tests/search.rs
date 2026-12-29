@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use cq_core::domain::{
-    BlockPageDirection, CopyFormat, CoreError, FileImportOptions, IngestLimits, InlineStyle,
-    ManualPasteMode, ManualPasteRequest, MessageBlocksPageRequest, MessageWindowRequest,
-    RenderElement, SearchQuery, SearchScanMode, SearchSort, EXPERIMENTAL_NOTICE_EN,
-    EXPERIMENTAL_NOTICE_ZH,
+    BlockPageDirection, CopyFormat, CoreError, DeleteConversationRequest, FileImportOptions,
+    IngestLimits, InlineStyle, ManualPasteMode, ManualPasteRequest, MessageBlocksPageRequest,
+    MessageWindowRequest, RenderElement, SearchQuery, SearchScanMode, SearchSort,
+    EXPERIMENTAL_NOTICE_EN, EXPERIMENTAL_NOTICE_ZH,
 };
 use cq_core::search::parse_safe_markdown;
 use cq_core::storage::Vault;
@@ -2202,4 +2202,254 @@ fn b3_04_r2_multi_block_180_audit_probe_multi_hit_paging_and_hard_budget_cap() {
             "response that cannot fit 1 MiB even at minimal size MUST return bounded error",
         );
     assert!(matches!(err, CoreError::SecurityLimitExceeded(_)));
+}
+
+#[test]
+fn code_identifier_subsegment_search_hits() {
+    let dir = TempDir::new().unwrap();
+    let mut vault = Vault::open(dir.path().join("vault")).unwrap();
+    let scope = vault.create_account_scope("manual", "man", None).unwrap();
+    vault
+        .ingest_manual(
+            &ManualPasteRequest {
+                scope_id: scope.id.clone(),
+                platform: "manual".into(),
+                mode: ManualPasteMode::Document,
+                title: Some("子段搜索".into()),
+                text: "调用 cq_core::search_archive 与 src/ingest.rs 完成检索。".into(),
+                answer_text: None,
+                source_url: None,
+                is_demo: false,
+            },
+            &IngestLimits::default(),
+        )
+        .unwrap();
+    for q in [
+        "cq_core::search_archive",
+        "search_archive",
+        "cq_core",
+        "core::search_archive",
+        "ingest.rs",
+        "src/ingest.rs",
+    ] {
+        let res = vault.search(&SearchQuery::simple(q)).unwrap();
+        assert_eq!(
+            res.total_conversations, 1,
+            "sub-segment query {q:?} must hit"
+        );
+    }
+    // Non-contiguous / absent sub-segments must not hit.
+    for q in ["core::archive", "search_ingest", "archive.rs"] {
+        let res = vault.search(&SearchQuery::simple(q)).unwrap();
+        assert_eq!(res.total_conversations, 0, "query {q:?} must not hit");
+    }
+}
+
+#[test]
+fn demo_deleted_conversation_does_not_resurrect_after_clear_and_reload() {
+    let dir = TempDir::new().unwrap();
+    let mut vault = Vault::open(dir.path().join("vault")).unwrap();
+    let loaded = vault.load_demo_archive().unwrap();
+    assert_eq!(loaded.demo_scope_ids.len(), 3);
+
+    // Delete one demo conversation with re-import blocking.
+    let hit = vault.search(&SearchQuery::simple("合并单元格")).unwrap();
+    assert_eq!(hit.total_conversations, 1);
+    let conv_id = hit.hits[0].conv_id.clone();
+    vault
+        .delete_conversation(&DeleteConversationRequest {
+            conv_id,
+            block_reimport: true,
+        })
+        .unwrap();
+    assert_eq!(
+        vault
+            .search(&SearchQuery::simple("合并单元格"))
+            .unwrap()
+            .total_conversations,
+        0
+    );
+
+    // Clear demo and reload: the deleted conversation must stay gone,
+    // while the rest of the demo archive comes back.
+    vault.clear_demo_archive().unwrap();
+    let reloaded = vault.load_demo_archive().unwrap();
+    assert!(!reloaded.already_loaded);
+    assert_eq!(
+        vault
+            .search(&SearchQuery::simple("合并单元格"))
+            .unwrap()
+            .total_conversations,
+        0,
+        "deleted demo conversation resurrected after clear+reload"
+    );
+    assert_eq!(
+        vault
+            .search(&SearchQuery::simple("CQAF"))
+            .unwrap()
+            .total_conversations,
+        1,
+        "non-deleted demo content must reload normally"
+    );
+}
+
+#[test]
+fn deep_path_tail_and_symbol_edge_subsegment_search_hits() {
+    let dir = TempDir::new().unwrap();
+    let mut vault = Vault::open(dir.path().join("vault")).unwrap();
+    let scope = vault.create_account_scope("manual", "man", None).unwrap();
+    // >13 parts deep path plus symbol-edged identifier.
+    let text = "路径 a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/search_archive.rs 与 cq_core::search_archive::end 结束。";
+    vault
+        .ingest_manual(
+            &ManualPasteRequest {
+                scope_id: scope.id.clone(),
+                platform: "manual".into(),
+                mode: ManualPasteMode::Document,
+                title: Some("深路径".into()),
+                text: text.into(),
+                answer_text: None,
+                source_url: None,
+                is_demo: false,
+            },
+            &IngestLimits::default(),
+        )
+        .unwrap();
+    for q in [
+        "search_archive.rs",
+        "o/search_archive.rs",
+        "n/o/search_archive.rs",
+        "::search_archive",
+        "search_archive::",
+        "::search_archive::",
+    ] {
+        let res = vault.search(&SearchQuery::simple(q)).unwrap();
+        assert_eq!(res.total_conversations, 1, "query {q:?} must hit");
+    }
+}
+
+#[test]
+fn tokenizer_v2_to_v3_rebuild_restores_subsegment_search() {
+    let dir = TempDir::new().unwrap();
+    let vault_dir = dir.path().join("vault");
+    {
+        let mut vault = Vault::open(&vault_dir).unwrap();
+        let scope = vault.create_account_scope("manual", "man", None).unwrap();
+        vault
+            .ingest_manual(
+                &ManualPasteRequest {
+                    scope_id: scope.id,
+                    platform: "manual".into(),
+                    mode: ManualPasteMode::Document,
+                    title: Some("升级".into()),
+                    text: "调用 cq_core::search_archive 检索。".into(),
+                    answer_text: None,
+                    source_url: None,
+                    is_demo: false,
+                },
+                &IngestLimits::default(),
+            )
+            .unwrap();
+    }
+    // Simulate a v2-tokenizer vault on disk.
+    {
+        let rw = Connection::open(vault_dir.join("archive.sqlite3")).unwrap();
+        rw.execute(
+            "UPDATE index_metadata SET tokenizer_version = 'cq-tok-v2' WHERE id = 1",
+            [],
+        )
+        .unwrap();
+    }
+    let mut vault = Vault::open(&vault_dir).unwrap();
+    assert!(vault.needs_index_rebuild().unwrap());
+    vault.rebuild_search_index().unwrap();
+    assert!(!vault.needs_index_rebuild().unwrap());
+    let res = vault
+        .search(&SearchQuery::simple("search_archive"))
+        .unwrap();
+    assert_eq!(res.scan_mode, SearchScanMode::FtsIndex);
+    assert_eq!(res.total_conversations, 1);
+}
+
+#[test]
+fn demo_marker_subset_clear_personal_isolation_and_multi_round() {
+    let dir = TempDir::new().unwrap();
+    let mut vault = Vault::open(dir.path().join("vault")).unwrap();
+    // Personal scope with same searchable term must stay unaffected.
+    let personal = vault.create_account_scope("manual", "个人", None).unwrap();
+    vault
+        .ingest_manual(
+            &ManualPasteRequest {
+                scope_id: personal.id.clone(),
+                platform: "manual".into(),
+                mode: ManualPasteMode::Document,
+                title: Some("个人合并单元格".into()),
+                text: "个人记录合并单元格内容。".into(),
+                answer_text: None,
+                source_url: None,
+                is_demo: false,
+            },
+            &IngestLimits::default(),
+        )
+        .unwrap();
+
+    for round in 0..2 {
+        let loaded = vault.load_demo_archive().unwrap();
+        assert_eq!(loaded.demo_scope_ids.len(), 3);
+        // Delete the ChatGPT demo conversation (合并单元格) each round it exists.
+        let hit = vault.search(&SearchQuery::simple("合并单元格")).unwrap();
+        let demo_hit = hit
+            .hits
+            .iter()
+            .find(|h| h.title != "个人合并单元格")
+            .cloned();
+        if round == 0 {
+            let conv_id = demo_hit.expect("demo hit round 0").conv_id;
+            vault
+                .delete_conversation(&DeleteConversationRequest {
+                    conv_id,
+                    block_reimport: true,
+                })
+                .unwrap();
+        } else {
+            assert!(
+                demo_hit.is_none(),
+                "deleted demo conv must stay gone round 1"
+            );
+        }
+        vault.clear_demo_archive().unwrap();
+    }
+
+    // Reload: still blocked; personal record intact (isolation).
+    vault.load_demo_archive().unwrap();
+    let hit = vault.search(&SearchQuery::simple("合并单元格")).unwrap();
+    assert_eq!(hit.total_conversations, 1, "only personal record remains");
+    assert_eq!(hit.hits[0].title, "个人合并单元格");
+
+    // Subset clear: clearing the ChatGPT demo scope's markers unblocks
+    // only that platform; count must be >=1 and exact-ish (no other
+    // platform markers existed, so clearing again removes 0).
+    let scopes = vault.list_account_scopes().unwrap();
+    let chatgpt_demo = scopes
+        .iter()
+        .find(|s| s.platform == "chatgpt")
+        .expect("chatgpt demo scope")
+        .id
+        .clone();
+    let cleared = vault.clear_deletion_markers(&chatgpt_demo).unwrap();
+    assert!(cleared >= 1, "subset clear must remove retired markers");
+    assert_eq!(
+        vault.clear_deletion_markers(&chatgpt_demo).unwrap(),
+        0,
+        "second clear must remove exactly 0"
+    );
+
+    // After subset clear + clear/reload, the demo conversation returns.
+    vault.clear_demo_archive().unwrap();
+    vault.load_demo_archive().unwrap();
+    let hit = vault.search(&SearchQuery::simple("合并单元格")).unwrap();
+    assert_eq!(
+        hit.total_conversations, 2,
+        "demo conv back + personal intact"
+    );
 }
