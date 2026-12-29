@@ -144,6 +144,10 @@ FORBIDDEN_EXACT_NAMES = {
     "vault.lock",
     ".cq-keys",
     ".cq-pre-restore-backups",
+    ".cq-runtime",
+    "ipc.token",
+    "ipc.sock",
+    "ipc.lock",
     ".env",
     ".ds_store",
     "thumbs.db",
@@ -153,9 +157,11 @@ FORBIDDEN_EXACT_NAMES = {
 
 FORBIDDEN_NAME_GLOBS = (
     ".env.*",
+    ".cq-runtime-*",
     "audit*.md",
     "batch_*.md",
     "batch_*.patch",
+    "ext_*.patch",
     "framework_*.md",
 )
 
@@ -284,11 +290,12 @@ def on_walk_error(exc: OSError) -> None:
 
 
 DEV_SKIP_DIRS = {".git", "target", "node_modules", "dist-release"}
-DEV_SKIP_REL_DIRS = {"apps/desktop/dist", "apps/desktop/src-tauri/gen"}
+DEV_SKIP_REL_DIRS = {"apps/desktop/dist", "apps/desktop/src-tauri/gen", "apps/extension/dist"}
 DEV_ALLOWED_ROOT_INTERNAL_GLOBS = (
     "AUDIT_*.md",
     "BATCH_*.patch",
     "BATCH_*.md",
+    "EXT_*.patch",
     "CONFIRM_V01.md",
     "FRAMEWORK_*.md",
     "RELAY_NOTE.md",
