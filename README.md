@@ -1,20 +1,32 @@
 # ChatQuarry
 
-> **All your AI conversations. One local, searchable archive.**  
-> [简体中文](README.zh-CN.md) · [Compatibility Matrix](docs/COMPATIBILITY_MATRIX.md) · [Build & Test](docs/BUILD_AND_TEST.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+**Your AI conversations, scattered across ChatGPT, Claude and DeepSeek — finally in one place you own.**
 
-Unsigned installer builds include `INSTALL-unsigned.txt` with first-launch steps for macOS Gatekeeper / Windows SmartScreen and SHA-256 verification.
+ChatQuarry is a free, open-source desktop app that collects your AI chats into a single local archive you can search locally. No account, no cloud, no telemetry: your conversations live in a SQLite database on your own disk, and they stay readable even if a platform deletes your history or locks your account.
 
-**Status:** `v0.1.0-alpha.0` Technical Preview (unsigned source preview — not yet signed or notarized for general end-user distribution).
+[简体中文](README.zh-CN.md) · [Download](#download) · [Privacy](PRIVACY.md) · [Compatibility Matrix](docs/COMPATIBILITY_MATRIX.md) · [Build & Test](docs/BUILD_AND_TEST.md) · [Security](SECURITY.md)
+
+## Why ChatQuarry
+
+- **Find it instantly** — Full-text search across every conversation, with first-class Chinese + English mixed queries (try a two-character Chinese term, a code identifier, or an exact phrase).
+- **Own your history** — Local-first by design. Zero network requests by default, no analytics, no update checks. Export any conversation to Markdown or Obsidian anytime.
+- **Built for how AI chats actually look** — Branches, regenerated answers and revisions are preserved as a tree, not flattened into one misleading transcript.
+- **Accounts never mix** — Each platform account gets its own isolated space; identical conversation IDs from different accounts can never merge silently.
+- **Backup you can verify** — One-click ZIP backup with a SHA-256 manifest, and a restore flow that previews first and keeps an automatic rollback copy.
+
+## Download
+
+| Platform | Package |
+| --- | --- |
+| macOS (Apple Silicon) | [v0.1.0-alpha.0 Release — `.dmg`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
+| Windows x64 | [v0.1.0-alpha.0 Release — `.exe` / `.msi`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
 
 > [!IMPORTANT]
-> **Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.**  
-> Machine status for built-in ChatGPT, DeepSeek, and Claude parsers: `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`.  
-> Manual paste and local TXT/Markdown file imports are directly usable today without any platform export package.
+> **Early alpha, honestly labelled.** `v0.1.0-alpha.0` builds are unsigned, so macOS Gatekeeper / Windows SmartScreen will warn on first launch — `INSTALL-unsigned.txt` in the release explains the one-time steps and how to verify the SHA-256. Manual paste and TXT/Markdown import work today; the ChatGPT / DeepSeek / Claude export parsers are experimental, tested only against synthetic fixtures, and real platform exports have not been verified yet (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`) — see the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md).
 
 ---
 
-## Why ChatQuarry
+## How it works
 
 ChatQuarry is a local-first, open-source desktop archive built with **Tauri 2 + React + TypeScript + Rust (`cq-core`) + bundled SQLite FTS5**. It is designed around long-term data ownership rather than a fragile single-platform viewer:
 
@@ -47,8 +59,8 @@ Per our strict honesty policy, no single checkmark represents full support. See 
 
 | Platform | Source Build & Automated Tests | Installer Package | Code Signing / Notarization | Verification Status |
 | --- | --- | --- | --- | --- |
-| **macOS (Apple Silicon / arm64)** | Rust 65/65 + Frontend 9/9 + Vite/Cargo build verified locally | Source build only in repo (not pre-published) | **Unsigned** (technical preview) | Source & tests verified; clean install / WebView click QA pending |
-| **Windows 11 (x64)** | Shared codebase + GitHub Actions CI configured | Not yet verified on Windows host | **Unsigned** (technical preview) | **Not yet verified on real Windows machine** |
+| **macOS (Apple Silicon / arm64)** | Rust 65/65 + Frontend 9/9 + Vite/Cargo build verified locally | Unsigned `.dmg` published in the v0.1.0-alpha.0 release | **Unsigned** (technical preview) | Source & tests verified; clean install / WebView click QA pending |
+| **Windows 11 (x64)** | Shared codebase + GitHub Actions CI configured | Unsigned `.exe` / `.msi` published in the v0.1.0-alpha.0 release | **Unsigned** (technical preview) | **Not yet verified on real Windows machine** |
 | **macOS (Intel) / Linux** | Not targeted for v0.1 | Not built | N/A | Planned for v0.2+ |
 
 > [!WARNING]
