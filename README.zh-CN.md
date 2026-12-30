@@ -1,18 +1,32 @@
 # ChatQuarry
 
-> **一个完全运行在本机的开源 AI 对话档案库，让用户在一个搜索框中找回散落在不同 AI 平台上的历史对话。**  
-> [English](README.md) · [支持能力矩阵](docs/COMPATIBILITY_MATRIX.md) · [构建与测试](docs/BUILD_AND_TEST.md) · [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md)
+**散落在 ChatGPT、Claude、DeepSeek 里的 AI 对话，终于能收进一个属于你自己的地方。**
 
-**当前版本：** `v0.1.0-alpha.0` 技术预览版（源码预览、未签名公证，暂未面向普通用户公开发布预编译安装包）。
+ChatQuarry 是一款免费开源的桌面应用，把你的 AI 对话汇成一个本地档案库，本地全文搜索。没有账号、没有云端、没有埋点：对话就存在你自己硬盘的 SQLite 数据库里，哪怕平台删了你的历史或封了账号，它们也还在。
+
+[English](README.md) · [下载](#下载) · [隐私说明](PRIVACY.md) · [支持能力矩阵](docs/COMPATIBILITY_MATRIX.md) · [构建与测试](docs/BUILD_AND_TEST.md) · [安全说明](SECURITY.md)
+
+## 为什么用 ChatQuarry
+
+- **即时全文搜索** —— 全部对话全文搜索，中英文混排是一等公民：两个字的中文词、代码标识符、精确短语都能搜。
+- **历史归你所有** —— 本地优先，默认零网络请求、无统计、无自动更新检查；任意对话随时导出 Markdown / Obsidian。
+- **按 AI 对话的真实结构存** —— 分支、重新生成的回答、修订记录按树形保留，不压成一份误导人的线性记录。
+- **账号永不串** —— 每个平台账号独立空间，不同账号的相同对话 ID 不会悄悄合并。
+- **备份可验证** —— 一键 ZIP 备份带 SHA-256 清单；恢复先预览、自动留回滚副本。
+
+## 下载
+
+| 平台 | 安装包 |
+| --- | --- |
+| macOS（Apple Silicon） | [v0.1.0-alpha.0 Release — `.dmg`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
+| Windows x64 | [v0.1.0-alpha.0 Release — `.exe` / `.msi`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
 
 > [!IMPORTANT]
-> **实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。**  
-> 内置 ChatGPT、DeepSeek、Claude 解析器的机器状态：`status=experimental`、`evidence=synthetic_only`、`real_export_verified=false`。  
-> 无需任何平台导出包，现在即可直接使用**手动粘贴**与 **TXT / Markdown 文件导入**完成本地归档、全文检索、阅读与导出闭环。
+> **早期 alpha，如实标注。** `v0.1.0-alpha.0` 未签名，macOS Gatekeeper / Windows SmartScreen 首次打开会弹安全警告，Release 里的 `INSTALL-unsigned.txt` 写了放行步骤和 SHA-256 校验方法。手动粘贴和 TXT/Markdown 导入现在就能用；ChatGPT / DeepSeek / Claude 导出解析器仍是实验性，目前只用合成样本测过，尚未验证真实平台导出文件（`status=experimental`、`evidence=synthetic_only`、`real_export_verified=false`），见[支持能力矩阵](docs/COMPATIBILITY_MATRIX.md)。
 
 ---
 
-## 核心定位与架构特性
+## 工作原理
 
 ChatQuarry 基于 **Tauri 2 + React + TypeScript + Rust（`cq-core`）+ 内置 SQLite FTS5** 构建，面向长期可迁移的个人 AI 对话档案而设计，而非脆弱的单一平台查看器：
 
@@ -45,8 +59,8 @@ ChatQuarry 基于 **Tauri 2 + React + TypeScript + Rust（`cq-core`）+ 内置 S
 
 | 系统平台 | 源码构建与自动化测试 | 安装包分发 | 代码签名 / 公证 | 实测状态 |
 | --- | --- | --- | --- | --- |
-| **macOS（Apple Silicon / arm64）** | 本机已通过 Rust 65/65 + 前端 9/9 + Vite/Cargo 构建 | 当前仓库仅提供源码构建脚本 | **未签名**（技术预览） | 源码与自动化测试已通；干净安装与 WebView 界面点击待实测 |
-| **Windows 11（x64）** | 共用代码并已配置 GitHub Actions CI | 尚未在 Windows 实机验证 | **未签名**（技术预览） | **尚未在 Windows 实机验证** |
+| **macOS（Apple Silicon / arm64）** | 本机已通过 Rust 65/65 + 前端 9/9 + Vite/Cargo 构建 | 未签名 `.dmg` 已发布在 v0.1.0-alpha.0 Release | **未签名**（技术预览） | 源码与自动化测试已通；干净安装与 WebView 界面点击待实测 |
+| **Windows 11（x64）** | 共用代码并已配置 GitHub Actions CI | 未签名 `.exe` / `.msi` 已发布在 v0.1.0-alpha.0 Release | **未签名**（技术预览） | **尚未在 Windows 实机验证** |
 | **macOS（Intel）/ Linux** | v0.1 非首发目标 | 未构建 | 不适用 | 规划于 v0.2+ |
 
 > [!WARNING]
