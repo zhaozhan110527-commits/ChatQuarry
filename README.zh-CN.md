@@ -22,6 +22,8 @@ ChatQuarry 是一款免费开源的桌面应用，把你的 AI 对话汇成一�
 | Windows x64 | [v0.1.0-alpha.0 Release — `.exe` / `.msi`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
 
 > [!IMPORTANT]
+> **实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。**
+>
 > **早期 alpha，如实标注。** `v0.1.0-alpha.0` 未签名，macOS Gatekeeper / Windows SmartScreen 首次打开会弹安全警告，Release 里的 `INSTALL-unsigned.txt` 写了放行步骤和 SHA-256 校验方法。手动粘贴和 TXT/Markdown 导入现在就能用；ChatGPT / DeepSeek / Claude 导出解析器仍是实验性，目前只用合成样本测过，尚未验证真实平台导出文件（`status=experimental`、`evidence=synthetic_only`、`real_export_verified=false`），见[支持能力矩阵](docs/COMPATIBILITY_MATRIX.md)。
 
 ---
