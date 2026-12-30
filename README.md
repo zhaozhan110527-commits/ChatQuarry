@@ -21,10 +21,7 @@ ChatQuarry is a free, open-source desktop app that collects your AI chats into a
 | macOS (Apple Silicon) | [v0.1.0-alpha.0 Release — `.dmg`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
 | Windows x64 | [v0.1.0-alpha.0 Release — `.exe` / `.msi`](https://github.com/zhaozhan110527-commits/ChatQuarry/releases/tag/v0.1.0-alpha.0) |
 
-> [!IMPORTANT]
-> **Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.**
->
-> **Early alpha, honestly labelled.** `v0.1.0-alpha.0` builds are unsigned, so macOS Gatekeeper / Windows SmartScreen will warn on first launch — `INSTALL-unsigned.txt` in the release explains the one-time steps and how to verify the SHA-256. Manual paste and TXT/Markdown import work today; the ChatGPT / DeepSeek / Claude export parsers are experimental, tested only against synthetic fixtures, and real platform exports have not been verified yet (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`) — see the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md).
+<sub>Early alpha · unsigned builds (Gatekeeper/SmartScreen will warn once) · platform export parsers experimental — [details at the bottom of this page](#status-disclosure).</sub>
 
 ---
 
@@ -146,6 +143,13 @@ For two-terminal HMR development (Vite + Rust host) or `cargo tauri dev`, plus `
 - [Privacy Policy](PRIVACY.md)
 - [Security Policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
+
+## Status disclosure
+
+> [!IMPORTANT]
+> **Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.**
+>
+> **Early alpha, honestly labelled.** `v0.1.0-alpha.0` builds are unsigned, so macOS Gatekeeper / Windows SmartScreen will warn on first launch — `INSTALL-unsigned.txt` in the release explains the one-time steps and how to verify the SHA-256. Manual paste and TXT/Markdown import work today; the ChatGPT / DeepSeek / Claude export parsers are experimental, tested only against synthetic fixtures, and real platform exports have not been verified yet (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`) — see the [compatibility matrix](docs/COMPATIBILITY_MATRIX.md).
 
 ---
 
