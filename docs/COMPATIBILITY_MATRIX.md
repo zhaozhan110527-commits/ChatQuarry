@@ -1,12 +1,14 @@
 # Platform & OS Compatibility Matrix / 平台与系统支持矩阵
 
 **Release:** `v0.1.0-alpha.0` (Technical Preview)  
-**Last Verified (Automated Suite):** `2026-12-28`
+**Last Verified (Automated Suite):** `2026-12-28`  
+**Real Export Verification:** ChatGPT `2026-12-31` (see below); DeepSeek / Claude pending
 
 > [!IMPORTANT]
-> **中文：** 实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。  
-> **English:** Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.  
-> **Machine Fields (ChatGPT / DeepSeek / Claude):** `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`
+> **中文：** 实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。  
+> **English:** Experimental import · ChatGPT verified against a real official export (2026-12-31); DeepSeek and Claude tested with synthetic fixtures only, real exports not yet verified.  
+> **Machine Fields (ChatGPT):** `status=experimental`, `evidence=real_export_verified`, `real_export_verified=true`  
+> **Machine Fields (DeepSeek / Claude):** `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`
 
 ---
 
@@ -34,7 +36,7 @@ ChatQuarry never uses a single generic checkmark to imply full support. Each pla
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Manual Paste** (`fragment` / `qa` / `document`) | `manual` | Usable | Supported | N/A | N/A | Conservatively preserved (never merges identical pastes) | Out of scope | Single linear / fragment | Text only | Verified (`cq-core` + desktop IPC tests) |
 | **TXT / Markdown Files** | User-selected | Usable | Supported | N/A | N/A | Same-source retry dedupe; BOM stripping | Out of scope | Single document | Text only | Verified (`cq-core` + desktop IPC tests) |
-| **ChatGPT** | `chatgpt` | **S2** | Supported | Synthetic tested (`tests/fixtures/chatgpt/`) | **Not verified** (`real_export_verified=false`) | Synthetic tested only (10x re-import, incremental, older protection) | Out of scope (v0.1) | Synthetic tested (tree, siblings, revisions) | Metadata reference + missing-attachment notice | `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false` |
+| **ChatGPT** | `chatgpt` | **S2** (real export verified; S3 branch/missing-item audit pending) | Supported | Synthetic tested (`tests/fixtures/chatgpt/`) + real export verified 2026-12-31 | **Verified 2026-12-31** (`real_export_verified=true`): official export shards `conversations-000/001/002.json`, 267 conversations / 28,508 messages imported, only warning `empty_message_content` | Same-export re-import verified on real data (0 added, all skipped); synthetic 10x/incremental/older-protection tested; **two-period real incremental (S4) not verified** | Out of scope (v0.1) | Synthetic tested (tree, siblings, revisions); real branch audit pending | Metadata reference + missing-attachment notice | `status=experimental`, `evidence=real_export_verified`, `real_export_verified=true` |
 | **DeepSeek** | `deepseek` | **S2** | Supported | Synthetic tested (`tests/fixtures/deepseek/`) | **Not verified** (`real_export_verified=false`) | Synthetic tested only (10x re-import, incremental, older protection) | Out of scope (v0.1) | Synthetic tested (siblings, revisions, visible thinking block) | Metadata reference + missing-attachment notice | `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false` |
 | **Claude** | `claude` | **S2** | Supported | Synthetic tested (`tests/fixtures/claude/`) | **Not verified** (`real_export_verified=false`) | Synthetic tested only (10x re-import, incremental, older protection) | Out of scope (v0.1) | Synthetic tested (tree, artifacts, partial export) | Metadata reference + missing-attachment notice | `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false` |
 
@@ -59,7 +61,7 @@ ChatQuarry never uses a single generic checkmark to imply full support. Each pla
 
 ## 4. Promotion Checklist (S2 → S3 / S4)
 
-Before promoting ChatGPT, DeepSeek, or Claude beyond `experimental / synthetic_only`:
+ChatGPT real-export verification (2026-12-31) covered import counts, same-export re-import dedupe, and Chinese full-text search on one user-authorized official export; it does **not** by itself complete the S3 branch/missing-item audit or any S4 two-period check. Before promoting any platform further (ChatGPT to S3/S4, DeepSeek or Claude beyond `experimental / synthetic_only`):
 
 1. **S3 Verification:** Independently test a user-authorized real export package locally (never committed to git or uploaded to CI), confirming conversation counts, visible messages, branches/siblings, missing-attachment notices, and account-scope isolation.
 2. **S4 Verification:** Test two real export packages from the same account across time, verifying new messages, edits/revisions, 10x idempotent re-import (0 spurious additions), and older-export protection.

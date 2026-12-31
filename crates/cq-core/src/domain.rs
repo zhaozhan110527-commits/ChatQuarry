@@ -28,6 +28,22 @@ pub const EXPERIMENTAL_NOTICE_ZH: &str =
 pub const EXPERIMENTAL_NOTICE_EN: &str =
     "Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.";
 
+/// Exact Chinese notice once ChatGPT is real-export verified while DeepSeek/Claude stay synthetic-only.
+pub const EXPERIMENTAL_MIXED_NOTICE_ZH: &str =
+    "实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。";
+
+/// Exact English notice once ChatGPT is real-export verified while DeepSeek/Claude stay synthetic-only.
+pub const EXPERIMENTAL_MIXED_NOTICE_EN: &str =
+    "Experimental import · ChatGPT verified against a real official export (2026-12-31); DeepSeek and Claude tested with synthetic fixtures only, real exports not yet verified.";
+
+/// Exact Chinese per-platform notice for the real-export-verified ChatGPT adapter.
+pub const CHATGPT_REAL_NOTICE_ZH: &str =
+    "实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31，267 条对话 / 28,508 条消息）；两期增量（S4）尚未验证。";
+
+/// Exact English per-platform notice for the real-export-verified ChatGPT adapter.
+pub const CHATGPT_REAL_NOTICE_EN: &str =
+    "Experimental import · ChatGPT verified against a real official export (2026-12-31, 267 conversations / 28,508 messages); two-period incremental updates (S4) not yet verified.";
+
 /// Plaintext local vault & backup warning strings (CONFIRM_V01 §2 & FRAMEWORK_V2 §8).
 pub const PLAINTEXT_BACKUP_WARNING_ZH: &str =
     "本备份为明文 SQLite 快照，不包含身份密钥，依赖操作系统账号权限与磁盘加密（FileVault / BitLocker）。";
@@ -365,6 +381,24 @@ impl ExperimentalDisclosure {
         }
     }
 
+    /// Disclosure for the ChatGPT adapter after real official-export verification
+    /// (2026-12-31). Demo data stays synthetic-only: the demo archive is synthetic
+    /// fixtures, never a real export.
+    pub fn chatgpt_real_export_verified(is_demo: bool) -> Self {
+        if is_demo {
+            return Self::synthetic_only(true);
+        }
+        Self {
+            status: "experimental".to_string(),
+            evidence: "real_export_verified".to_string(),
+            real_export_verified: true,
+            synthetic_tested: true,
+            is_demo: false,
+            notice_zh: CHATGPT_REAL_NOTICE_ZH.to_string(),
+            notice_en: CHATGPT_REAL_NOTICE_EN.to_string(),
+        }
+    }
+
     /// Disclosure used only after a platform's synthetic fixture tests have passed.
     pub fn synthetic_only(is_demo: bool) -> Self {
         Self {
@@ -419,26 +453,33 @@ impl ImportReadinessSummary {
             }
         }
 
-        let (state, headline_zh, headline_en) =
-            if !tested_platforms.is_empty() && pending_platforms.is_empty() {
-                (
-                    ImportReadinessState::AllSyntheticTested,
-                    EXPERIMENTAL_NOTICE_ZH,
-                    EXPERIMENTAL_NOTICE_EN,
-                )
-            } else if !tested_platforms.is_empty() {
-                (
-                    ImportReadinessState::PartialSyntheticTested,
-                    EXPERIMENTAL_PARTIAL_NOTICE_ZH,
-                    EXPERIMENTAL_PARTIAL_NOTICE_EN,
-                )
-            } else {
-                (
-                    ImportReadinessState::Pending,
-                    EXPERIMENTAL_PENDING_NOTICE_ZH,
-                    EXPERIMENTAL_PENDING_NOTICE_EN,
-                )
-            };
+        let any_real_verified = platforms.iter().any(|p| p.disclosure.real_export_verified);
+        let (state, headline_zh, headline_en) = if any_real_verified && pending_platforms.is_empty()
+        {
+            (
+                ImportReadinessState::AllSyntheticTested,
+                EXPERIMENTAL_MIXED_NOTICE_ZH,
+                EXPERIMENTAL_MIXED_NOTICE_EN,
+            )
+        } else if !tested_platforms.is_empty() && pending_platforms.is_empty() {
+            (
+                ImportReadinessState::AllSyntheticTested,
+                EXPERIMENTAL_NOTICE_ZH,
+                EXPERIMENTAL_NOTICE_EN,
+            )
+        } else if !tested_platforms.is_empty() {
+            (
+                ImportReadinessState::PartialSyntheticTested,
+                EXPERIMENTAL_PARTIAL_NOTICE_ZH,
+                EXPERIMENTAL_PARTIAL_NOTICE_EN,
+            )
+        } else {
+            (
+                ImportReadinessState::Pending,
+                EXPERIMENTAL_PENDING_NOTICE_ZH,
+                EXPERIMENTAL_PENDING_NOTICE_EN,
+            )
+        };
 
         Self {
             state,
@@ -471,13 +512,14 @@ impl ImportReadinessSummary {
         ])
     }
 
-    /// Batch 2 readiness: all three experimental adapters verified against synthetic fixtures only.
+    /// Current readiness: ChatGPT verified against a real official export
+    /// (2026-12-31); DeepSeek and Claude verified against synthetic fixtures only.
     pub fn batch2_synthetic_verified() -> Self {
         Self::from_platforms(vec![
             PlatformImportReadiness {
                 platform: "chatgpt".to_string(),
                 display_name: "ChatGPT".to_string(),
-                disclosure: ExperimentalDisclosure::synthetic_only(false),
+                disclosure: ExperimentalDisclosure::chatgpt_real_export_verified(false),
             },
             PlatformImportReadiness {
                 platform: "deepseek".to_string(),

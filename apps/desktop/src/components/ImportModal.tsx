@@ -7,7 +7,12 @@ import type {
   StagedImportPreview,
 } from "../api";
 import { desktopApi } from "../api";
-import { EXPERIMENTAL_NOTICE_EN, EXPERIMENTAL_NOTICE_ZH } from "../i18n";
+import {
+  EXPERIMENTAL_MIXED_NOTICE_EN,
+  EXPERIMENTAL_MIXED_NOTICE_ZH,
+  EXPERIMENTAL_NOTICE_EN,
+  EXPERIMENTAL_NOTICE_ZH,
+} from "../i18n";
 import type { Locale, Messages } from "../i18n";
 import {
   MAX_TEXT_FILE_MIB,
@@ -264,13 +269,21 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     }
   };
 
-  const renderDisclosure = (noticeZh: string, noticeEn: string, isDemo: boolean) => (
+  const renderDisclosure = (
+    noticeZh: string,
+    noticeEn: string,
+    isDemo: boolean,
+    evidence?: string,
+    realExportVerified?: boolean
+  ) => (
     <div className="banner warn" role="status">
       <div className="inline-row">
         <span className="tag warn">{t.experimentalBadge}</span>
         {isDemo && <span className="tag demo">{t.demoBadge} · is_demo=true</span>}
-        <span className="tag">evidence=synthetic_only</span>
-        <span className="tag">real_export_verified=false</span>
+        {evidence !== undefined && <span className="tag">evidence={evidence}</span>}
+        {realExportVerified !== undefined && (
+          <span className="tag">real_export_verified={String(realExportVerified)}</span>
+        )}
       </div>
       <div>{locale === "zh-CN" ? noticeZh : noticeEn}</div>
     </div>
@@ -417,7 +430,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 renderDisclosure(
                   report.disclosure.notice_zh,
                   report.disclosure.notice_en,
-                  report.is_demo
+                  report.is_demo,
+                  report.disclosure.evidence,
+                  report.disclosure.real_export_verified
                 )}
             </div>
           )}
@@ -555,7 +570,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           {tab === "file" && (
             <>
               {/* Source Cards with Explicit Experimental Notice */}
-              {renderDisclosure(EXPERIMENTAL_NOTICE_ZH, EXPERIMENTAL_NOTICE_EN, false)}
+              {renderDisclosure(EXPERIMENTAL_MIXED_NOTICE_ZH, EXPERIMENTAL_MIXED_NOTICE_EN, false)}
 
               <div className="field">
                 <label>{t.filePathLabel}</label>
@@ -634,7 +649,9 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     renderDisclosure(
                       stagedPreview.preview.disclosure.notice_zh,
                       stagedPreview.preview.disclosure.notice_en,
-                      stagedPreview.preview.is_demo
+                      stagedPreview.preview.is_demo,
+                      stagedPreview.preview.disclosure.evidence,
+                      stagedPreview.preview.disclosure.real_export_verified
                     )}
                   {stagedPreview.preview.scope_conflict && (
                     <div className="banner warn">{t.previewConflictWarn}</div>

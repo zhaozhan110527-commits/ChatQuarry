@@ -4,6 +4,10 @@ export const EXPERIMENTAL_NOTICE_ZH =
   "实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。";
 export const EXPERIMENTAL_NOTICE_EN =
   "Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.";
+export const EXPERIMENTAL_MIXED_NOTICE_ZH =
+  "实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。";
+export const EXPERIMENTAL_MIXED_NOTICE_EN =
+  "Experimental import · ChatGPT verified against a real official export (2026-12-31); DeepSeek and Claude tested with synthetic fixtures only, real exports not yet verified.";
 export const PLAINTEXT_BACKUP_WARNING_ZH =
   "警告：此备份包包含明文 SQLite 对话数据库，不含外置身份密钥；请妥善保管并依赖系统权限或磁盘加密，切勿上传至公开位置。";
 export const PLAINTEXT_BACKUP_WARNING_EN =

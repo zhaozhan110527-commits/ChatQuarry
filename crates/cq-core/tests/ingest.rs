@@ -95,6 +95,22 @@ fn assert_experimental_synthetic_disclosure(
     assert_eq!(disclosure.notice_en, EXPERIMENTAL_NOTICE_EN);
 }
 
+fn assert_chatgpt_real_disclosure(
+    disclosure: &cq_core::domain::ExperimentalDisclosure,
+    expected_demo: bool,
+) {
+    if expected_demo {
+        // Demo archive is synthetic fixtures, never a real export.
+        assert_experimental_synthetic_disclosure(disclosure, true);
+        return;
+    }
+    assert_eq!(disclosure.status, "experimental");
+    assert_eq!(disclosure.evidence, "real_export_verified");
+    assert!(disclosure.real_export_verified);
+    assert!(disclosure.synthetic_tested);
+    assert!(!disclosure.is_demo);
+}
+
 #[test]
 fn manual_paste_three_modes_and_never_merges_identical_pastes() {
     let dir = TempDir::new().expect("tempdir");
@@ -324,10 +340,7 @@ fn chatgpt_synthetic_sharded_zip_10x_reimport_incremental_and_older_protection()
     assert_eq!(preview.message_count, 7);
     assert!(preview.has_strong_account_tag);
     assert!(!preview.scope_conflict);
-    assert_experimental_synthetic_disclosure(
-        preview.disclosure.as_ref().expect("disclosure"),
-        false,
-    );
+    assert_chatgpt_real_disclosure(preview.disclosure.as_ref().expect("disclosure"), false);
     assert_eq!(count_table(&open_ro_conn(&vault), "conversations"), 0);
 
     // 2. Import sharded ZIP
@@ -338,7 +351,7 @@ fn chatgpt_synthetic_sharded_zip_10x_reimport_incremental_and_older_protection()
     assert!(!r1.fast_skipped);
     assert_eq!(r1.inserted_conversations, 2);
     assert_eq!(r1.inserted_messages, 7);
-    assert_experimental_synthetic_disclosure(r1.disclosure.as_ref().expect("disclosure"), false);
+    assert_chatgpt_real_disclosure(r1.disclosure.as_ref().expect("disclosure"), false);
 
     {
         let ro = open_ro_conn(&vault);

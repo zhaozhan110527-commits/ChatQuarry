@@ -69,7 +69,9 @@ where
         adapter_id: ADAPTER_ID.to_string(),
         adapter_version: ADAPTER_VERSION.to_string(),
         source_kind: "official_export_zip".to_string(),
-        disclosure: Some(ExperimentalDisclosure::synthetic_only(is_demo)),
+        disclosure: Some(ExperimentalDisclosure::chatgpt_real_export_verified(
+            is_demo,
+        )),
         strong_account_id,
         warnings: top_warnings,
     })
@@ -99,7 +101,9 @@ where
         adapter_id: ADAPTER_ID.to_string(),
         adapter_version: ADAPTER_VERSION.to_string(),
         source_kind: "official_export_json".to_string(),
-        disclosure: Some(ExperimentalDisclosure::synthetic_only(is_demo)),
+        disclosure: Some(ExperimentalDisclosure::chatgpt_real_export_verified(
+            is_demo,
+        )),
         strong_account_id: None,
         warnings: top_warnings,
     })

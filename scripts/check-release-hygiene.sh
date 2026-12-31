@@ -398,9 +398,11 @@ tauri_cargo = (root / "apps" / "desktop" / "src-tauri" / "Cargo.toml").read_text
 if 'custom-protocol = ["tauri/custom-protocol"]' not in tauri_cargo:
     fail('apps/desktop/src-tauri/Cargo.toml missing custom-protocol = ["tauri/custom-protocol"]')
 
-# 7. Verbatim synthetic experimental disclosure strings & machine fields
-EXP_ZH = "实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。"
-EXP_EN = "Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified."
+# 7. Verbatim experimental disclosure strings & machine fields.
+# ChatGPT: real official export verified 2026-12-31.
+# DeepSeek / Claude: synthetic fixtures only, real exports not yet verified.
+EXP_ZH = "实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。"
+EXP_EN = "Experimental import · ChatGPT verified against a real official export (2026-12-31); DeepSeek and Claude tested with synthetic fixtures only, real exports not yet verified."
 
 for doc in ("README.md", "docs/COMPATIBILITY_MATRIX.md", "docs/EXPORT_GUIDES.md"):
     txt = (root / doc).read_text(encoding="utf-8")
@@ -414,7 +416,13 @@ for doc in ("README.zh-CN.md", "docs/COMPATIBILITY_MATRIX.md", "docs/EXPORT_GUID
 
 for doc in ("README.md", "README.zh-CN.md", "docs/COMPATIBILITY_MATRIX.md"):
     txt = (root / doc).read_text(encoding="utf-8")
-    for field in ("status=experimental", "evidence=synthetic_only", "real_export_verified=false"):
+    for field in (
+        "status=experimental",
+        "evidence=real_export_verified",
+        "real_export_verified=true",
+        "evidence=synthetic_only",
+        "real_export_verified=false",
+    ):
         if field not in txt:
             fail(f"Missing machine disclosure field '{field}' in {doc}")
 

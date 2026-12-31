@@ -20,12 +20,13 @@ You do **not** need any platform export package to use ChatQuarry `v0.1.0-alpha.
 
 ---
 
-## 2. Experimental Platform Import (Synthetic-Verified Only)
+## 2. Experimental Platform Import (ChatGPT Real-Verified; DeepSeek/Claude Synthetic Only)
 
 > [!IMPORTANT]
-> **中文：** 实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。  
-> **English:** Experimental import · Tested with synthetic fixtures only. Real platform exports have not been verified.  
-> **Machine status:** `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`.
+> **中文：** 实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。  
+> **English:** Experimental import · ChatGPT verified against a real official export (2026-12-31); DeepSeek and Claude tested with synthetic fixtures only, real exports not yet verified.  
+> **Machine status (ChatGPT):** `status=experimental`, `evidence=real_export_verified`, `real_export_verified=true` (verified 2026-12-31: 267 conversations / 28,508 messages, re-import dedupe and Chinese search passed).  
+> **Machine status (DeepSeek / Claude):** `status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`.
 
 ChatQuarry includes streaming ZIP/JSON parsers for **ChatGPT**, **DeepSeek**, and **Claude** that always run a **non-mutating preview** before writing to SQLite. If the input format is unrecognized or malformed, import is rejected or reports partial failure rather than silently succeeding.
 
@@ -35,7 +36,7 @@ Always review each platform's current terms and export scope directly on their o
 
 | Platform | Official Export Reference | Official Terms / Privacy Reference | Current ChatQuarry Status |
 | --- | --- | --- | --- |
-| **ChatGPT** | [Exporting your ChatGPT history and data](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) | [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/) | `S2` · Experimental (synthetic only) |
+| **ChatGPT** | [Exporting your ChatGPT history and data](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) | [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/) | `S2` · Experimental (real official export verified 2026-12-31; S4 not verified) |
 | **Claude** | [Export your Claude data](https://support.claude.com/en/articles/9450526-export-your-claude-data) | [Anthropic Consumer Terms](https://www.anthropic.com/legal/consumer-terms) | `S2` · Experimental (synthetic only) |
 | **DeepSeek** | In-app account data export settings (verify availability by region/account) | [DeepSeek Privacy Policy](https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html) · [DeepSeek Terms of Use](https://cdn.deepseek.com/policies/zh-CN/deepseek-terms-of-use.html) | `S2` · Experimental (synthetic only) |
 

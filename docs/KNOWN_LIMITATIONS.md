@@ -7,7 +7,7 @@
 ## 1. Current Known Limitations (`v0.1.0-alpha.0`)
 
 ### Platform Verification
-- **Synthetic-Only Platform Adapters:** ChatGPT, DeepSeek, and Claude parsers are verified **only against synthetic fixtures** (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`). Real-world platform exports may vary by export date, account tier, or region and have not yet been verified.
+- **Platform Verification Scope:** The ChatGPT parser was verified against one user-authorized real official export on 2026-12-31 (267 conversations / 28,508 messages; re-import dedupe and Chinese search passed; only warning `empty_message_content`; `status=experimental`, `evidence=real_export_verified`, `real_export_verified=true`). Exports may still vary by export date, account tier, or region, and two-period incremental updates (S4) are not verified. DeepSeek and Claude parsers remain verified **only against synthetic fixtures** (`status=experimental`, `evidence=synthetic_only`, `real_export_verified=false`); their real exports have not yet been verified.
 - **Attachments Not Archived Locally:** In v0.1, images and binary file attachments are recorded as metadata/missing references only; attachment binaries are not copied into the vault or indexed for OCR/PDF text.
 
 ### Packaging, OS & QA Status

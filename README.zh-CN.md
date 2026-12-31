@@ -29,7 +29,7 @@ ChatQuarry 是一款免费开源的桌面应用，把你的 AI 对话汇成一�
 
 ChatQuarry 基于 **Tauri 2 + React + TypeScript + Rust（`cq-core`）+ 内置 SQLite FTS5** 构建，面向长期可迁移的个人 AI 对话档案而设计，而非脆弱的单一平台查看器：
 
-- **跨平台档案架构**：统一规范化数据模型（会话树、内容块为正文真源、分支与修订分离、显式完整性标注），内置 **ChatGPT / DeepSeek / Claude** 独立实验性适配器（目前仅经合成样本测试），并原生提供通用**手动粘贴**（片段 / 问答 / 文档）与 **TXT / Markdown** 文件导入。
+- **跨平台档案架构**：统一规范化数据模型（会话树、内容块为正文真源、分支与修订分离、显式完整性标注），内置 **ChatGPT**（2026-12-31 已通过真实官方导出验证）/ **DeepSeek / Claude**（目前仅经合成样本测试）独立实验性适配器，并原生提供通用**手动粘贴**（片段 / 问答 / 文档）与 **TXT / Markdown** 文件导入。
 - **严格账号空间隔离**：按平台隔离账号空间（`account_scopes`），强账号标识使用档案库外置独立目录（`.cq-keys/`）中的每库密钥进行 HMAC-SHA256 计算。不同账号间不会因会话 ID 或文本相同而静默合并；内置三平台合成演示数据（`is_demo=true`）与个人档案严格隔离，可一键清除且不影响个人数据。
 - **中文与中英混合本地全文检索**：离线 SQLite FTS5 搭配中文双字词（bigram）索引，支持中文两字词、中英混合、代码标识符、精确短语、平台/角色/收藏/未知时间筛选、会话聚合、UTF-16 精确高亮定位与长会话分页窗口加载。
 - **可验证备份恢复与安全 Markdown 导出**：一键生成一致性明文 ZIP 备份包（`VACUUM INTO` 快照 + `manifest.json` + SHA-256，不含 `.cq-keys/` 密钥）、两阶段恢复预览、自动写入同级 `.cq-pre-restore-backups/` 恢复前副本与原子切换恢复；支持单会话 **Markdown** 与 **Obsidian Markdown** 导出（正文远程图片全部替换为离线静态占位符、转义活动 HTML、保留合法代码围栏示例）；支持单会话删除及可靠原生 ID 的防重导标记。
@@ -45,7 +45,7 @@ ChatQuarry 基于 **Tauri 2 + React + TypeScript + Rust（`cq-core`）+ 内置 S
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **手动粘贴**（片段 / 问答 / 文档） | 可用 | 支持 | 不适用 | 不适用 | 保守保留不误合并 | 不在规划 | 单条线性 / 片段 | 仅文本 | 真实可用（已测） |
 | **TXT / Markdown 文件** | 可用 | 支持（拖拽/选择） | 不适用 | 不适用 | 同源重试去重 | 不在规划 | 单文档 | 仅文本 | 真实可用（已测） |
-| **ChatGPT** (`chatgpt`) | S2（官方入口有依据） | 支持 | 合成样本已测 | **待验证** | 仅合成样本已测 | v0.1 不包含 | 仅合成样本已测（树/兄弟节点） | 记录引用与缺失提示 | `status=experimental`、`evidence=synthetic_only`、`real_export_verified=false` |
+| **ChatGPT** (`chatgpt`) | S2（官方入口有依据；真实导出已验证，S3 审计待完成） | 支持 | 合成样本 + 真实导出已测 | **2026-12-31 已验证**（267 条对话 / 28,508 条消息；重复导入去重与中文搜索通过） | 同一导出重复导入去重已在真实数据上验证；两期增量（S4）未验证 | v0.1 不包含 | 仅合成样本已测（树/兄弟节点） | 记录引用与缺失提示 | `status=experimental`、`evidence=real_export_verified`、`real_export_verified=true` |
 | **DeepSeek** (`deepseek`) | S2（官方入口有依据） | 支持 | 合成样本已测 | **待验证** | 仅合成样本已测 | v0.1 不包含 | 仅合成样本已测（兄弟/修订） | 记录引用与缺失提示 | `status=experimental`、`evidence=synthetic_only`、`real_export_verified=false` |
 | **Claude** (`claude`) | S2（官方入口有依据） | 支持 | 合成样本已测 | **待验证** | 仅合成样本已测 | v0.1 不包含 | 仅合成样本已测（树/Artifact） | 记录引用与缺失提示 | `status=experimental`、`evidence=synthetic_only`、`real_export_verified=false` |
 
@@ -147,9 +147,9 @@ CHATQUARRY_VAULT_DIR=/tmp/chatquarry-qa-vault cargo run -p chatquarry-desktop --
 ## 状态说明
 
 > [!IMPORTANT]
-> **实验性导入 · 仅经合成样本测试，尚未验证真实平台导出文件。**
+> **实验性导入 · ChatGPT 已通过真实官方导出验证（2026-12-31）；DeepSeek 与 Claude 仅经合成样本测试，尚未验证真实导出文件。**
 >
-> **早期 alpha，如实标注。** `v0.1.0-alpha.0` 未签名，macOS Gatekeeper / Windows SmartScreen 首次打开会弹安全警告，Release 里的 `INSTALL-unsigned.txt` 写了放行步骤和 SHA-256 校验方法。手动粘贴和 TXT/Markdown 导入现在就能用；ChatGPT / DeepSeek / Claude 导出解析器仍是实验性，目前只用合成样本测过，尚未验证真实平台导出文件（`status=experimental`、`evidence=synthetic_only`、`real_export_verified=false`），见[支持能力矩阵](docs/COMPATIBILITY_MATRIX.md)。
+> **早期 alpha，如实标注。** `v0.1.0-alpha.0` 未签名，macOS Gatekeeper / Windows SmartScreen 首次打开会弹安全警告，Release 里的 `INSTALL-unsigned.txt` 写了放行步骤和 SHA-256 校验方法。手动粘贴和 TXT/Markdown 导入现在就能用；平台导出解析器仍是实验性：ChatGPT 已于 2026-12-31 通过真实官方导出验证（267 条对话 / 28,508 条消息全部导入，重复导入 0 新增，中文搜索通过，唯一警告 `empty_message_content`；`status=experimental`、`evidence=real_export_verified`、`real_export_verified=true`）；DeepSeek 与 Claude 目前只用合成样本测过，尚未验证真实导出文件（`status=experimental`、`evidence=synthetic_only`、`real_export_verified=false`），见[支持能力矩阵](docs/COMPATIBILITY_MATRIX.md)。
 
 ---
 

@@ -2161,11 +2161,15 @@ mod tests {
             vec!["chatgpt", "deepseek", "claude"]
         );
         assert!(health.import_readiness.pending_platforms.is_empty());
-        assert!(health.import_readiness.platforms.iter().all(|p| !p
-            .disclosure
-            .real_export_verified
-            && p.disclosure.synthetic_tested
-            && p.disclosure.evidence == "synthetic_only"));
+        assert!(health.import_readiness.platforms.iter().all(|p| {
+            p.disclosure.synthetic_tested
+                && if p.platform == "chatgpt" {
+                    p.disclosure.real_export_verified
+                        && p.disclosure.evidence == "real_export_verified"
+                } else {
+                    !p.disclosure.real_export_verified && p.disclosure.evidence == "synthetic_only"
+                }
+        }));
         assert!(health.journal_mode.eq_ignore_ascii_case("wal"));
         assert!(health.foreign_keys_enabled);
         assert!(health.secure_delete_enabled);
